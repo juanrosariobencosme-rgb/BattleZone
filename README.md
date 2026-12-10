@@ -8,7 +8,7 @@ The repository includes `netlify.toml`; Netlify uses `npm run build`, publishes
 1. Import this repository into Netlify.
 2. Deploy with the build settings from `netlify.toml`.
 3. In **Site configuration → Environment variables**, set `VITE_WS_URL` to the
-   public HTTPS/WSS origin of the game server, for example
+   public WSS origin of the game server, for example
    `wss://your-game-server.example.com`. The app adds `/ws` automatically; a
    value that already ends in `/ws` is also accepted.
 4. Trigger a new deploy so Vite includes the environment variable in the build.
@@ -24,6 +24,19 @@ same public server origin in Netlify's `VITE_WS_URL` setting.
 
 If the frontend and server are hosted together on the same origin, leave
 `VITE_WS_URL` unset; the app uses the current host and `/ws`.
+
+## Deploy the complete game to Render
+
+The `render.yaml` blueprint deploys the frontend and persistent multiplayer
+WebSocket server as one Node.js web service. In Render, create a new Blueprint
+from this repository and deploy the `web-strike-rivals` service. Once the
+deployment is live, open its public URL; room creation, matchmaking, and
+WebSocket connections use the same origin automatically.
+
+If you keep the frontend on Netlify instead, deploy the Render service as the
+multiplayer server and set Netlify's `VITE_WS_URL` to the Render service's
+public WebSocket URL (for example, `wss://web-strike-rivals.onrender.com`),
+then redeploy the frontend.
 
 ## Run locally
 

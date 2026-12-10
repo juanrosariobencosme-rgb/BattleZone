@@ -555,6 +555,9 @@ export default function App() {
         setWsConnected(false);
         window.clearInterval(pingTimer);
         if (!closedByUnmount) {
+          setErrorText(
+            'No se pudo conectar al servidor multijugador. Comprueba que esté desplegado y que VITE_WS_URL apunte a él si la web está en Netlify.'
+          );
           reconnectTimer = window.setTimeout(connect, 1400);
         }
       };
