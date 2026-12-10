@@ -26,6 +26,8 @@ import type {
   WeaponId,
 } from './shared/types';
 
+const DEFAULT_PRODUCTION_WS_URL = 'wss://web-strike-rivals-production.up.railway.app/ws';
+
 function getWeaponForSlot(profile: PlayerProfile, slot: LoadoutSlot): WeaponId {
   if (slot === 1) return profile.selectedPrimary;
   if (slot === 2) return profile.selectedPistol;
@@ -271,11 +273,12 @@ export default function App() {
     const connect = () => {
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const configuredWsUrl = import.meta.env.VITE_WS_URL?.trim().replace(/\/+$/, '');
-      const wsUrl = configuredWsUrl
-        ? configuredWsUrl.endsWith('/ws')
-          ? configuredWsUrl
-          : `${configuredWsUrl}/ws`
-        : `${proto}//${window.location.host}/ws`;
+      const wsBaseUrl = configuredWsUrl
+        ? configuredWsUrl.replace(/^https:/i, 'wss:').replace(/^http:/i, 'ws:')
+        : import.meta.env.PROD
+          ? DEFAULT_PRODUCTION_WS_URL
+          : `${proto}//${window.location.host}/ws`;
+      const wsUrl = wsBaseUrl.endsWith('/ws') ? wsBaseUrl : `${wsBaseUrl}/ws`;
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
 
