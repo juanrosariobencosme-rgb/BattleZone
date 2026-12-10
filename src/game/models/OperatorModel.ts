@@ -84,7 +84,7 @@ export function createBlenderOperatorRig(
   player: PlayerSnapshot,
   opts: {
     scene: THREE.Scene;
-    isSoftwareGl: boolean;
+    castShadows: boolean;
     addToScene?: boolean;
     weaponMats?: WeaponMaterialsCache;
   }
@@ -102,7 +102,7 @@ export function createBlenderOperatorRig(
     glowColor: isAlpha ? '#22d3ee' : '#fb923c',
   };
   const outfit = app.outfit ?? 'swat';
-  const cast = !opts.isSoftwareGl;
+  const cast = opts.castShadows;
   const teamAccentHex = isAlpha ? 0x22d3ee : 0xfb923c;
 
   // Choose realistic fabric textures matching Desert Soldier, Heavy SWAT, Mercenary, or Cyber

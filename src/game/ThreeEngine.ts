@@ -191,9 +191,13 @@ export class ThreeEngine {
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private isSoftwareGl: boolean;
+  private lowPerformanceMode = false;
   private clock = new THREE.Clock();
   private frameId = 0;
-  private lastSoftwareFrameAt = 0;
+  private lastLowPerformanceFrameAt = 0;
+  private performanceCheckStartedAt = 0;
+  private previousPerformanceFrameAt = 0;
+  private slowFrameStreak = 0;
   private disposed = false;
 
   // Lighting & Sky & Atmospheric Particles
@@ -352,29 +356,33 @@ export class ThreeEngine {
     this.ringGeo.rotateX(Math.PI / 2);
     this.craterGeo.rotateX(-Math.PI / 2);
 
-    this.isSoftwareGl = (() => {
-      const probe = document.createElement('canvas').getContext('webgl2');
-      if (!probe) return true;
-      const ext = probe.getExtension('WEBGL_debug_renderer_info');
-      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : probe.RENDERER;
-      const gpu = String(probe.getParameter(param));
-      probe.getExtension('WEBGL_lose_context')?.loseContext();
-      return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-    })();
+    const probe = document.createElement('canvas').getContext('webgl2');
+    const rendererInfo = probe?.getExtension('WEBGL_debug_renderer_info');
+    const rendererParam = rendererInfo ? rendererInfo.UNMASKED_RENDERER_WEBGL : probe?.RENDERER;
+    const gpu = probe && rendererParam ? String(probe.getParameter(rendererParam)) : '';
+    this.isSoftwareGl = !probe || /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+    this.lowPerformanceMode =
+      this.isSoftwareGl ||
+      (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4) ||
+      window.matchMedia('(pointer: coarse)').matches ||
+      /Intel.*(?:UHD|HD Graphics)/i.test(gpu);
+    probe?.getExtension('WEBGL_lose_context')?.loseContext();
 
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl,
+      antialias: !this.lowPerformanceMode,
       powerPreference: 'high-performance',
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 1.5));
+    this.renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio || 1, this.lowPerformanceMode ? 0.9 : 1.25)
+    );
     const initW = container.clientWidth || window.innerWidth;
     const initH = container.clientHeight || window.innerHeight;
     this.renderer.setSize(initW, initH);
-    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.enabled = !this.lowPerformanceMode;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
@@ -406,8 +414,9 @@ export class ThreeEngine {
 
     this.sunLight = new THREE.DirectionalLight(0xfff4d6, 1.85);
     this.sunLight.position.set(45, 68, 36);
-    this.sunLight.castShadow = !this.isSoftwareGl;
-    this.sunLight.shadow.mapSize.set(1024, 1024);
+    this.sunLight.castShadow = !this.lowPerformanceMode;
+    const shadowMapSize = this.lowPerformanceMode ? 512 : 768;
+    this.sunLight.shadow.mapSize.set(shadowMapSize, shadowMapSize);
     this.sunLight.shadow.camera.near = 5;
     this.sunLight.shadow.camera.far = 190;
     const d = 76;
@@ -441,7 +450,7 @@ export class ThreeEngine {
     this.scene.add(this.showcaseGroup);
     this.loadMap('cargo_dock');
 
-    if (!this.isSoftwareGl) {
+    if (!this.lowPerformanceMode) {
       this.composer = new EffectComposer(this.renderer);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       this.bloomPass = new UnrealBloomPass(
@@ -946,7 +955,7 @@ export class ThreeEngine {
 
     const rig = createBlenderOperatorRig(mockSnapshot, {
       scene: this.scene,
-      isSoftwareGl: this.isSoftwareGl,
+      castShadows: !this.lowPerformanceMode,
       addToScene: false,
       weaponMats: this.weaponMatsCache,
     });
@@ -959,7 +968,11 @@ export class ThreeEngine {
   private getSkinTexture(skinId: SkinId): THREE.CanvasTexture {
     const existing = this.skinTextureCache.get(skinId);
     if (existing) return existing;
-    const tex = createSkinTexture(skinId, this.renderer.capabilities.getMaxAnisotropy());
+    const maxAniso = Math.min(
+      this.renderer.capabilities.getMaxAnisotropy(),
+      this.lowPerformanceMode ? 2 : 8
+    );
+    const tex = createSkinTexture(skinId, maxAniso);
     this.skinTextureCache.set(skinId, tex);
     return tex;
   }
@@ -1026,7 +1039,10 @@ export class ThreeEngine {
     skyMat.needsUpdate = true;
 
     const { halfX, halfZ } = this.mapDef.bounds;
-    const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
+    const maxAniso = Math.min(
+      this.renderer.capabilities.getMaxAnisotropy(),
+      this.lowPerformanceMode ? 2 : 8
+    );
     const floorTex = createFloorTexture(theme.groundColor, theme.groundAccent, theme.surroundKind, maxAniso);
     this.proceduralTextures.push(floorTex);
     const floorMat = new THREE.MeshStandardMaterial({
@@ -1036,7 +1052,7 @@ export class ThreeEngine {
     });
     const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(halfX * 2, halfZ * 2), floorMat);
     floorMesh.rotation.x = -Math.PI / 2;
-    floorMesh.receiveShadow = !this.isSoftwareGl;
+    floorMesh.receiveShadow = !this.lowPerformanceMode;
     this.mapGroup.add(floorMesh);
     this.mapRaycastTargets.push(floorMesh);
 
@@ -1068,7 +1084,7 @@ export class ThreeEngine {
       mapRaycastTargets: this.mapRaycastTargets,
       barrelRefs: this.barrelRefs,
       proceduralTextures: this.proceduralTextures,
-      isSoftwareGl: this.isSoftwareGl,
+      lowPerformanceMode: this.lowPerformanceMode,
       maxAniso,
       concreteBump: this.concreteBump,
     };
@@ -1099,7 +1115,7 @@ export class ThreeEngine {
     const tex = new THREE.CanvasTexture(c);
     this.ambientParticleTex = tex;
 
-    const count = this.isSoftwareGl ? 90 : 220;
+    const count = this.lowPerformanceMode ? 90 : 220;
     const positions = new Float32Array(count * 3);
     const speeds = new Float32Array(count * 3);
     const kind = theme.surroundKind;
@@ -1364,7 +1380,7 @@ export class ThreeEngine {
         if (rig) this.disposeRig(p.id, rig);
         rig = createBlenderOperatorRig(p, {
           scene: this.scene,
-          isSoftwareGl: this.isSoftwareGl,
+          castShadows: !this.lowPerformanceMode,
           addToScene: true,
           weaponMats: this.weaponMatsCache,
         });
@@ -2071,6 +2087,39 @@ export class ThreeEngine {
     return collidesWithBlocks(x, y, z, 0.42, h, this.currentMapId, this.intactBarrelIds);
   }
 
+  private evaluateFramePerformance(frameTime: number) {
+    if (this.lowPerformanceMode) return;
+    if (this.performanceCheckStartedAt === 0) {
+      this.performanceCheckStartedAt = frameTime;
+      this.previousPerformanceFrameAt = frameTime;
+      return;
+    }
+
+    const frameDuration = frameTime - this.previousPerformanceFrameAt;
+    this.previousPerformanceFrameAt = frameTime;
+    if (frameTime - this.performanceCheckStartedAt < 3000) return;
+
+    this.slowFrameStreak =
+      frameDuration > 40 ? this.slowFrameStreak + 1 : Math.max(0, this.slowFrameStreak - 2);
+    if (this.slowFrameStreak >= 20) {
+      this.enableLowPerformanceMode();
+    }
+  }
+
+  private enableLowPerformanceMode() {
+    if (this.lowPerformanceMode) return;
+    this.lowPerformanceMode = true;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 0.9));
+    this.renderer.shadowMap.enabled = false;
+    this.sunLight.castShadow = false;
+    this.bloomPass?.dispose();
+    this.bloomPass = null;
+    this.composer?.dispose();
+    this.composer = null;
+    this.ambientParticles?.geometry.setDrawRange(0, 90);
+    this.handleResize();
+  }
+
   private handleResize() {
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
@@ -2472,12 +2521,15 @@ export class ThreeEngine {
 
   private tick = (frameTime?: number) => {
     if (this.disposed) return;
-    if (this.isSoftwareGl && frameTime !== undefined) {
-      if (frameTime - this.lastSoftwareFrameAt < 1000 / 30) {
+    if (frameTime !== undefined) {
+      this.evaluateFramePerformance(frameTime);
+    }
+    if (this.lowPerformanceMode && frameTime !== undefined) {
+      if (frameTime - this.lastLowPerformanceFrameAt < 1000 / 30) {
         this.frameId = requestAnimationFrame(this.tick);
         return;
       }
-      this.lastSoftwareFrameAt = frameTime;
+      this.lastLowPerformanceFrameAt = frameTime;
     }
 
     const rawDt = this.clock.getDelta();
@@ -2673,7 +2725,7 @@ export class ThreeEngine {
       if (this.muzzleFlashTimer <= 0) this.muzzleFlashMesh.visible = false;
     }
 
-    if (this.composer && !this.isSoftwareGl) {
+    if (this.composer && !this.lowPerformanceMode) {
       this.composer.render();
     } else {
       this.renderer.render(this.scene, this.camera);

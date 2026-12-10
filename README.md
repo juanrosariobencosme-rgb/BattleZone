@@ -52,3 +52,10 @@ bun run dev
 
 For a separate local frontend and WebSocket server, set `VITE_WS_URL` in the
 frontend environment to the server origin.
+
+## Graphics performance
+
+The renderer automatically selects a lower-cost mode for software rendering,
+integrated GPUs, touch devices, or systems with four or fewer CPU cores. It
+reduces render resolution and disables shadows and bloom; other devices switch
+to that mode automatically if frame times remain low.

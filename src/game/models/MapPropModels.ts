@@ -25,7 +25,7 @@ export interface MapBuildContext {
   mapRaycastTargets: THREE.Object3D[];
   barrelRefs?: Map<string, BarrelVisualRef>;
   proceduralTextures: THREE.Texture[];
-  isSoftwareGl: boolean;
+  lowPerformanceMode: boolean;
   maxAniso: number;
   concreteBump: THREE.Texture;
 }
@@ -38,7 +38,7 @@ export function buildBlenderMapBlock(
 ) {
   const grp = new THREE.Group();
   grp.position.set(b.x, b.y, b.z);
-  const cast = !ctx.isSoftwareGl;
+  const cast = !ctx.lowPerformanceMode;
 
   // Raycast proxies synced accurately with server rayMapDistance
   if (b.kind === 'arch') {
@@ -624,7 +624,7 @@ export function buildArenaPerimeterAndSurroundings(
     for (const [x, z, w, d] of segments) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, wallH, d), wallMat);
       m.position.set(x, wallH / 2, z);
-      m.receiveShadow = !ctx.isSoftwareGl;
+      m.receiveShadow = !ctx.lowPerformanceMode;
       ctx.mapGroup.add(m);
       ctx.mapRaycastTargets.push(m);
     }
@@ -661,7 +661,7 @@ export function buildArenaPerimeterAndSurroundings(
   for (const [x, z, w, d] of segments) {
     const curb = new THREE.Mesh(makeBeveledBox(w, 1.9, d, 0.1), curbMat);
     curb.position.set(x, 0.95, z);
-    curb.receiveShadow = !ctx.isSoftwareGl;
+    curb.receiveShadow = !ctx.lowPerformanceMode;
     ctx.mapGroup.add(curb);
     ctx.mapRaycastTargets.push(curb);
   }
