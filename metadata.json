@@ -1,0 +1,6 @@
+{
+  "name": "WEB STRIKE",
+  "description": "Fast-paced low-latency 3D multiplayer browser FPS with 10 tactical maps, bots, voice chat, and skin customization.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,791 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Check,
+  Coins,
+  Flame,
+  Link2,
+  Lock,
+  Plus,
+  RefreshCw,
+  Share2,
+  ShoppingBag,
+  Swords,
+  UserCog,
+  Users,
+  Zap,
+  X,
+} from 'lucide-react';
+import { OperatorCustomizerPanel } from './OperatorCustomizerPanel';
+import { getMapDef, MAP_LIST } from '../shared/maps';
+import { GRENADE_LIST, MELEE_LIST, PISTOL_WEAPONS, PRIMARY_WEAPONS } from '../shared/weapons';
+import type {
+  GameMode,
+  GrenadeId,
+  MapId,
+  MeleeStyle,
+  PistolId,
+  PlayerProfile,
+  PrimaryWeaponId,
+  RoomSummary,
+  WeaponId,
+} from '../shared/types';
+import { AdManager } from '../game/AdManager';
+import { AudioEngine } from '../game/AudioEngine';
+
+interface LobbyOverlayProps {
+  profile: PlayerProfile;
+  rooms: RoomSummary[];
+  pingMs: number;
+  wsConnected: boolean;
+  errorText: string;
+  invitedRoomId: string | null;
+  onDismissInvite: () => void;
+  onCopyInvite: (roomId: string) => Promise<boolean>;
+  onUpdateProfile: (next: PlayerProfile) => void;
+  onRefreshRooms: () => void;
+  onQuickPlay: () => void;
+  onJoinRoom: (roomId: string, password?: string) => void;
+  onCreateRoom: (payload: {
+    name: string;
+    mode: GameMode;
+    mapId: MapId;
+    password?: string;
+    scoreLimit: number;
+    timeLimitMin: number;
+  }) => void;
+  onOpenShop: () => void;
+  onPreviewMap: (mapId: MapId) => void;
+  onPreviewShowcaseWeapon: (weaponId: WeaponId) => void;
+  onToggleCustomizer: (open: boolean) => void;
+}
+
+export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
+  profile,
+  rooms,
+  pingMs,
+  wsConnected,
+  errorText,
+  invitedRoomId,
+  onDismissInvite,
+  onCopyInvite,
+  onUpdateProfile,
+  onRefreshRooms,
+  onQuickPlay,
+  onJoinRoom,
+  onCreateRoom,
+  onOpenShop,
+  onPreviewMap,
+  onPreviewShowcaseWeapon,
+  onToggleCustomizer,
+}) => {
+  const [showCreate, setShowCreate] = useState(false);
+  const [showCustomizer, setShowCustomizer] = useState(false);
+  const [showLinkAccount, setShowLinkAccount] = useState(false);
+  const [linkEmailInput, setLinkEmailInput] = useState(profile.linkedEmail || '');
+  const [passwordPromptRoom, setPasswordPromptRoom] = useState<RoomSummary | null>(null);
+  const [roomPasswordInput, setRoomPasswordInput] = useState('');
+  const [copiedRoomId, setCopiedRoomId] = useState<string | null>(null);
+  const [modeFilter, setModeFilter] = useState<'ALL' | GameMode>('ALL');
+
+  const [roomName, setRoomName] = useState('Arena Rivals 4v4');
+  const [mode, setMode] = useState<GameMode>('4v4');
+  const [mapId, setMapId] = useState<MapId>('cargo_dock');
+  const [password, setPassword] = useState('');
+  const [scoreLimit, setScoreLimit] = useState(35);
+  const [timeLimitMin, setTimeLimitMin] = useState(5);
+
+  useEffect(() => {
+    if (!invitedRoomId || rooms.length === 0) return;
+    const match = rooms.find((r) => r.id === invitedRoomId);
+    if (match && match.hasPassword) {
+      setPasswordPromptRoom(match);
+      setRoomPasswordInput('');
+    }
+  }, [invitedRoomId, rooms]);
+
+  const handleCopyClick = async (roomId: string) => {
+    AudioEngine.playUiClick();
+    const ok = await onCopyInvite(roomId);
+    if (ok) {
+      setCopiedRoomId(roomId);
+      window.setTimeout(() => setCopiedRoomId((cur) => (cur === roomId ? null : cur)), 2000);
+    }
+  };
+
+  const mapsUntilAd = AdManager.getMapsUntilNextAd(profile.mapasJugados);
+  const filteredRooms = modeFilter === 'ALL' ? rooms : rooms.filter((r) => r.mode === modeFilter);
+
+  const handleSaveLink = (e: React.FormEvent) => {
+    e.preventDefault();
+    AudioEngine.playUiClick();
+    onUpdateProfile({ ...profile, linkedEmail: linkEmailInput.trim() || undefined });
+    setShowLinkAccount(false);
+  };
+
+  const handleCreateSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    AudioEngine.playUiClick();
+    onCreateRoom({
+      name: roomName,
+      mode,
+      mapId,
+      password: password || undefined,
+      scoreLimit,
+      timeLimitMin,
+    });
+    setShowCreate(false);
+  };
+
+  const toggleCustomizer = (open: boolean) => {
+    setShowCustomizer(open);
+    onToggleCustomizer(open);
+  };
+
+  return (
+    <div
+      className={`lobby-overlay-enter fixed inset-0 z-20 flex flex-col justify-between p-4 md:p-6 overflow-y-auto ${
+        showCustomizer
+          ? 'bg-gradient-to-r from-[#050811]/92 via-transparent to-[#050811]/15'
+          : 'bg-gradient-to-r from-[#050811]/90 via-[#050811]/25 to-[#050811]/88'
+      }`}
+    >
+      {/* Top Esports Command Header */}
+      <div className="flex items-center justify-between gap-4 flex-wrap max-w-7xl w-full mx-auto">
+        <div className="flex items-center gap-4">
+          <img
+            src="/assets/aistudio/image_643f0ca4.png"
+            alt="WEB STRIKE Logo"
+            className="h-14 w-auto rounded-xl border-2 border-cyan-400/50 shadow-xl object-cover"
+            referrerPolicy="no-referrer"
+          />
+          <div>
+            <h1 className="font-display text-2xl md:text-3xl font-extrabold tracking-wider text-white">
+              WEB STRIKE <span className="text-cyan-400">RIVALS</span>
+            </h1>
+            <p className="text-xs text-slate-300">
+              Duelos Tácticos 3D · 4 Slots de Combate · 10 Arenas Multinivel · Voz WebRTC
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#080d1a] border border-amber-500/45 shadow-md">
+            <Coins className="w-4 h-4 text-amber-400" />
+            <span className="font-mono-num text-sm font-bold text-amber-300">{profile.coins}</span>
+            <span className="text-xs text-slate-400">Coins</span>
+          </div>
+
+          <button
+            onClick={() => {
+              AudioEngine.playUiClick();
+              toggleCustomizer(!showCustomizer);
+            }}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-extrabold transition-colors whitespace-nowrap shadow-md border ${
+              showCustomizer
+                ? 'bg-amber-400 border-amber-300 text-slate-950'
+                : 'bg-[#080d1a] hover:bg-slate-800 border-cyan-400/55 text-cyan-300'
+            }`}
+          >
+            <UserCog className="w-4 h-4" />
+            {showCustomizer ? 'Cerrar Taller 3D' : 'Personalizar Operador'}
+          </button>
+
+          <button
+            onClick={() => {
+              AudioEngine.playUiClick();
+              onOpenShop();
+            }}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-sm font-extrabold text-slate-950 transition-colors whitespace-nowrap shadow-md"
+          >
+            <ShoppingBag className="w-4 h-4" />
+            Armería & Skins
+          </button>
+
+          <button
+            onClick={() => {
+              AudioEngine.playUiClick();
+              setShowLinkAccount(true);
+            }}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#080d1a] hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 transition-colors whitespace-nowrap"
+          >
+            <Link2 className="w-3.5 h-3.5 text-amber-400" />
+            {profile.linkedEmail ? profile.linkedEmail : 'Vincular Cuenta'}
+          </button>
+        </div>
+      </div>
+
+      {/* Left Loadout Panel (or Left Customizer Studio) + Open Center 3D Operator Showcase + Right Server Browser */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 my-auto py-3 max-w-7xl w-full mx-auto items-center">
+        {showCustomizer ? (
+          <div className="lg:col-span-5">
+            <OperatorCustomizerPanel
+              appearance={profile.appearance}
+              onChange={(nextAppearance) => onUpdateProfile({ ...profile, appearance: nextAppearance })}
+              onPreviewWeapon={onPreviewShowcaseWeapon}
+              onClose={() => toggleCustomizer(false)}
+            />
+          </div>
+        ) : (
+        /* Left: Rivals 4-Slot Loadout & Quick Play */
+        <div className="lg:col-span-4 rounded-2xl border-2 border-cyan-400/35 bg-[#070c18]/94 p-4 flex flex-col gap-4 shadow-2xl">
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label htmlFor="nickname-input" className="block text-xs font-bold text-cyan-300">
+                Apodo de Operador
+              </label>
+              <button
+                onClick={() => {
+                  AudioEngine.playUiClick();
+                  toggleCustomizer(true);
+                }}
+                className="text-[11px] font-bold text-amber-300 hover:text-amber-200 flex items-center gap-1"
+              >
+                <UserCog className="w-3.5 h-3.5" /> Apariencia 3D
+              </button>
+            </div>
+            <input
+              id="nickname-input"
+              type="text"
+              maxLength={18}
+              placeholder="Ej. ShadowRival"
+              value={profile.nickname}
+              onChange={(e) => onUpdateProfile({ ...profile, nickname: e.target.value })}
+              className="w-full px-3.5 py-2 rounded-lg bg-slate-950 border border-slate-700 focus:border-cyan-400 focus:outline-none text-sm font-bold text-white"
+            />
+          </div>
+
+          {/* Slot 1: Primary (8 weapons) */}
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-[11px] font-extrabold text-cyan-300 uppercase tracking-wider">
+                1 · Arma Principal ({PRIMARY_WEAPONS.length})
+              </span>
+              <span className="text-[10px] text-amber-400 font-semibold">
+                {profile.equippedSkins[profile.selectedPrimary]}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto pr-1">
+              {PRIMARY_WEAPONS.map((w) => (
+                <button
+                  key={w.id}
+                  onClick={() => {
+                    AudioEngine.playUiClick();
+                    onUpdateProfile({ ...profile, selectedPrimary: w.id as PrimaryWeaponId });
+                    onPreviewShowcaseWeapon(w.id);
+                  }}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border text-left transition-all ${
+                    profile.selectedPrimary === w.id
+                      ? 'bg-cyan-500/20 border-cyan-400 text-white'
+                      : 'bg-slate-950/80 border-slate-800 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <div className="truncate">{w.shortName}</div>
+                  <div className="text-[10px] text-slate-400 font-normal truncate">{w.category}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Slot 2: Secondary Pistols (3 pistols) */}
+          <div>
+            <div className="text-[11px] font-extrabold text-cyan-300 uppercase tracking-wider mb-1">
+              2 · Pistola Secundaria ({PISTOL_WEAPONS.length})
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {PISTOL_WEAPONS.map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => {
+                    AudioEngine.playUiClick();
+                    onUpdateProfile({ ...profile, selectedPistol: p.id as PistolId });
+                    onPreviewShowcaseWeapon(p.id);
+                  }}
+                  className={`px-2 py-1.5 rounded-lg text-xs font-bold border text-left transition-all ${
+                    profile.selectedPistol === p.id
+                      ? 'bg-cyan-500/20 border-cyan-400 text-white'
+                      : 'bg-slate-950/80 border-slate-800 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <div className="truncate">{p.shortName}</div>
+                  <div className="text-[10px] text-slate-400 font-normal truncate">{p.category}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Slot 3: Dedicated Armas Blancas Section (6 melee weapons) */}
+          <div>
+            <div className="text-[11px] font-extrabold text-emerald-300 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+              <Swords className="w-3.5 h-3.5" /> 3 · Armas Blancas ({MELEE_LIST.length})
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {MELEE_LIST.map((m) => {
+                const selected = (profile.appearance.meleeStyle ?? 'tactical') === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    onClick={() => {
+                      AudioEngine.playUiClick();
+                      onUpdateProfile({
+                        ...profile,
+                        appearance: { ...profile.appearance, meleeStyle: m.id as MeleeStyle },
+                      });
+                      onPreviewShowcaseWeapon('knife');
+                    }}
+                    className={`px-2 py-1.5 rounded-lg text-[11px] font-bold border text-left transition-all ${
+                      selected
+                        ? 'bg-emerald-500/20 border-emerald-400 text-white'
+                        : 'bg-slate-950/80 border-slate-800 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: m.color }} />
+                      <span className="truncate">{m.shortName}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Slot 4: Grenades (6 grenades) */}
+          <div>
+            <div className="text-[11px] font-extrabold text-amber-300 uppercase tracking-wider mb-1">
+              4 / G · Granada Táctica ({GRENADE_LIST.length})
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {GRENADE_LIST.map((g) => (
+                <button
+                  key={g.id}
+                  title={g.description}
+                  onClick={() => {
+                    AudioEngine.playUiClick();
+                    onUpdateProfile({ ...profile, selectedGrenade: g.id as GrenadeId });
+                  }}
+                  className={`px-2 py-1.5 rounded-lg text-xs font-bold border flex items-center justify-center gap-1.5 transition-all ${
+                    profile.selectedGrenade === g.id
+                      ? 'bg-amber-500/20 border-amber-400 text-amber-300'
+                      : 'bg-slate-950/80 border-slate-800 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Flame className="w-3 h-3 shrink-0" style={{ color: g.color }} />
+                  <span className="truncate">{g.shortName}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {errorText && (
+            <div className="px-3 py-2 rounded-lg bg-red-500/15 border border-red-500/40 text-xs text-red-300">
+              {errorText}
+            </div>
+          )}
+
+          <div className="space-y-2 pt-1">
+            <button
+              onClick={() => {
+                AudioEngine.playUiClick();
+                onQuickPlay();
+              }}
+              className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-display font-extrabold text-base tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg"
+            >
+              <Zap className="w-5 h-5 fill-current" />
+              PARTIDA RÁPIDA
+            </button>
+
+            <button
+              onClick={() => {
+                AudioEngine.playUiClick();
+                setShowCreate(true);
+              }}
+              className="w-full py-2.5 px-4 rounded-xl bg-slate-800/95 hover:bg-slate-700 border border-slate-600/70 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors"
+            >
+              <Plus className="w-4 h-4 text-cyan-400" />
+              Crear Sala Personalizada
+            </button>
+          </div>
+
+          <div className="pt-2.5 border-t border-slate-800/90 grid grid-cols-3 text-center text-xs">
+            <div>
+              <div className="text-slate-400">Bajas</div>
+              <div className="font-mono-num font-bold text-white text-sm">{profile.kills}</div>
+            </div>
+            <div>
+              <div className="text-slate-400">Victorias</div>
+              <div className="font-mono-num font-bold text-cyan-300 text-sm">{profile.wins}</div>
+            </div>
+            <div>
+              <div className="text-slate-400">Ciclo Mapas</div>
+              <div className="font-mono-num font-bold text-amber-300 text-sm">{profile.mapasJugados}/5</div>
+            </div>
+          </div>
+        </div>
+        )}
+
+        {/* Center Spacer: Leaves the 3D Operator Showcase clearly visible */}
+        <div className={`hidden lg:block pointer-events-none ${showCustomizer ? 'lg:col-span-7' : 'lg:col-span-3'}`} />
+
+        {/* Right: Live Server Browser */}
+        {!showCustomizer && (
+        <div className="lg:col-span-5 rounded-2xl border-2 border-slate-700/80 bg-[#070c18]/94 p-4 flex flex-col shadow-2xl">
+          <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
+            <div>
+              <h2 className="font-display text-lg font-extrabold text-white tracking-wide">
+                SALAS ACTIVAS EN VIVO
+              </h2>
+              <p className="text-[11px] text-slate-400">
+                Pasa el cursor para previsualizar o comparte el link con amigos
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className={`font-mono-num text-xs font-bold ${wsConnected ? 'text-emerald-400' : 'text-amber-400'}`}>
+                {wsConnected ? `${pingMs} ms` : 'Reconectando...'}
+              </span>
+              <button
+                onClick={() => {
+                  AudioEngine.playUiClick();
+                  onRefreshRooms();
+                }}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition-colors"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Actualizar
+              </button>
+            </div>
+          </div>
+
+          {invitedRoomId && (
+            <div className="mb-3 px-3 py-2 rounded-lg bg-cyan-500/15 border border-cyan-400/50 flex items-center justify-between gap-2 text-xs text-cyan-200">
+              <span>Enlace de invitación activo para sala seleccionada.</span>
+              <button
+                type="button"
+                onClick={onDismissInvite}
+                className="text-slate-300 hover:text-white"
+                aria-label="Cerrar aviso"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          <div className="flex items-center gap-1.5 mb-3 bg-slate-950/90 p-1 rounded-lg border border-slate-800 self-start">
+            {(['ALL', '2v2', '4v4', '6v6', '8v8'] as const).map((m) => (
+              <button
+                key={m}
+                onClick={() => {
+                  AudioEngine.playUiClick();
+                  setModeFilter(m);
+                }}
+                className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors ${
+                  modeFilter === m ? 'bg-cyan-400 text-slate-950' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {m === 'ALL' ? 'Todos' : m}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 max-h-[370px]">
+            {filteredRooms.length === 0 ? (
+              <div className="h-44 flex items-center justify-center text-sm text-slate-400 border border-dashed border-slate-800 rounded-xl">
+                No hay salas activas en este filtro. ¡Crea una nueva sala!
+              </div>
+            ) : (
+              filteredRooms.map((room, index) => {
+                const mapInfo = getMapDef(room.mapId);
+                const total = room.realPlayers + room.botCount;
+                const fillPct = Math.min(100, (total / room.maxPlayers) * 100);
+                return (
+                  <div
+                    key={room.id}
+                    onMouseEnter={() => onPreviewMap(room.mapId)}
+                    style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
+                    className="lobby-room-card flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-950/90 border border-slate-800 hover:border-cyan-400/70 transition-all"
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div
+                        className="w-2 h-10 rounded-full shrink-0"
+                        style={{ backgroundColor: mapInfo.theme.accentColor }}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          {room.hasPassword && <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
+                          <span className="font-display font-bold text-sm text-white truncate">
+                            {room.name}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-[11px] text-slate-400 mt-0.5 flex-wrap">
+                          <span className="text-cyan-300 font-bold">{room.mode}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-slate-200">{room.mapName}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono-num">
+                            {room.scoreA}–{room.scoreB}/{room.scoreLimit}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="w-20 text-right">
+                        <div className="flex items-center gap-1 text-xs font-mono-num text-white justify-end">
+                          <Users className="w-3.5 h-3.5 text-cyan-400" />
+                          <span>
+                            {total}/{room.maxPlayers}
+                          </span>
+                        </div>
+                        <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1">
+                          <div className="h-full bg-cyan-400" style={{ width: `${fillPct}%` }} />
+                        </div>
+                        <div className="text-[10px] text-slate-400 font-mono-num mt-0.5">
+                          {room.realPlayers}R · {room.botCount}B
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleCopyClick(room.id)}
+                        title="Copiar enlace para invitar amigos"
+                        className={`p-2 rounded-lg border text-xs font-bold transition-colors ${
+                          copiedRoomId === room.id
+                            ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
+                            : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-cyan-300'
+                        }`}
+                      >
+                        {copiedRoomId === room.id ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          AudioEngine.playUiClick();
+                          if (room.hasPassword) {
+                            setPasswordPromptRoom(room);
+                            setRoomPasswordInput('');
+                          } else {
+                            onJoinRoom(room.id);
+                          }
+                        }}
+                        className="px-3.5 py-2 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-display font-extrabold text-xs tracking-wide transition-colors whitespace-nowrap"
+                      >
+                        JUGAR
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+        )}
+      </div>
+
+      {/* Bottom Controls Hint Bar */}
+      <div className="flex items-center justify-between text-xs text-slate-300 flex-wrap gap-2 max-w-7xl w-full mx-auto">
+        <span>
+          1 Principal · 2 Pistola · 3 Arma Blanca · 4/G Granada · C Deslizar · B Armas · F Inspeccionar · V Voz · Enter Chat
+        </span>
+        <span className="text-slate-400">
+          Cero anuncios en combate · Faltan {mapsUntilAd} mapas para ciclo patrocinado
+        </span>
+      </div>
+
+      {/* Create Room Modal */}
+      {showCreate && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/88 p-4">
+          <form
+            onSubmit={handleCreateSubmit}
+            className="w-full max-w-lg rounded-2xl border-2 border-cyan-500/35 bg-[#080d1a] p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-lg font-bold text-white">Crear Sala Multijugador</h3>
+              <button
+                type="button"
+                onClick={() => setShowCreate(false)}
+                className="text-slate-400 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">Nombre de la Sala</label>
+              <input
+                type="text"
+                required
+                maxLength={32}
+                value={roomName}
+                onChange={(e) => setRoomName(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Modo</label>
+                <select
+                  value={mode}
+                  onChange={(e) => setMode(e.target.value as GameMode)}
+                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white"
+                >
+                  <option value="2v2">2v2 (4 jugadores)</option>
+                  <option value="4v4">4v4 (8 jugadores)</option>
+                  <option value="6v6">6v6 (12 jugadores)</option>
+                  <option value="8v8">8v8 (16 jugadores)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Mapa Inicial</label>
+                <select
+                  value={mapId}
+                  onChange={(e) => {
+                    const next = e.target.value as MapId;
+                    setMapId(next);
+                    onPreviewMap(next);
+                  }}
+                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white"
+                >
+                  {MAP_LIST.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Límite de Puntos</label>
+                <input
+                  type="number"
+                  min={10}
+                  max={100}
+                  value={scoreLimit}
+                  onChange={(e) => setScoreLimit(Number(e.target.value))}
+                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Tiempo (min)</label>
+                <input
+                  type="number"
+                  min={2}
+                  max={15}
+                  value={timeLimitMin}
+                  onChange={(e) => setTimeLimitMin(Number(e.target.value))}
+                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Contraseña (opc.)</label>
+                <input
+                  type="password"
+                  placeholder="Abierta"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowCreate(false)}
+                className="px-4 py-2 rounded-lg bg-slate-800 text-xs font-semibold text-slate-300"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold"
+              >
+                Crear y Entrar
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Password Prompt Modal */}
+      {passwordPromptRoom && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/88 p-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              onJoinRoom(passwordPromptRoom.id, roomPasswordInput);
+              setPasswordPromptRoom(null);
+            }}
+            className="w-full max-w-sm rounded-xl border border-slate-700 bg-[#080d1a] p-5 space-y-4"
+          >
+            <h3 className="font-display text-base font-bold text-white">
+              Contraseña para {passwordPromptRoom.name}
+            </h3>
+            <input
+              type="password"
+              autoFocus
+              required
+              placeholder="Ingresa la contraseña"
+              value={roomPasswordInput}
+              onChange={(e) => setRoomPasswordInput(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPasswordPromptRoom(null)}
+                className="px-3 py-1.5 rounded-lg bg-slate-800 text-xs text-slate-300"
+              >
+                Cancelar
+              </button>
+              <button type="submit" className="px-4 py-1.5 rounded-lg bg-cyan-400 text-slate-950 text-xs font-bold">
+                Entrar
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Link Account Modal */}
+      {showLinkAccount && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/88 p-4">
+          <form
+            onSubmit={handleSaveLink}
+            className="w-full max-w-md rounded-xl border border-slate-700 bg-[#080d1a] p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-lg font-bold text-white">Guardar / Vincular Cuenta</h3>
+              <button type="button" onClick={() => setShowLinkAccount(false)} className="text-slate-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-300">
+              Tu progreso (Strike Coins, skins desbloqueadas y estadísticas) se guarda automáticamente en este navegador.
+              Opcionalmente vincula tu correo para identificar tu perfil.
+            </p>
+            <input
+              type="email"
+              placeholder="jugador@correo.com"
+              value={linkEmailInput}
+              onChange={(e) => setLinkEmailInput(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowLinkAccount(false)}
+                className="px-4 py-2 rounded-lg bg-slate-800 text-xs text-slate-300"
+              >
+                Cerrar
+              </button>
+              <button type="submit" className="px-4 py-2 rounded-lg bg-cyan-400 text-slate-950 text-xs font-bold">
+                Guardar Perfil
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+};
