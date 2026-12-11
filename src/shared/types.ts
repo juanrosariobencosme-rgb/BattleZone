@@ -9,8 +9,18 @@ export type PrimaryWeaponId =
   | 'auto_shotgun'
   | 'lmg'
   | 'sniper'
-  | 'arctic_sniper';
-export type PistolId = 'pistol' | 'revolver' | 'heavy_pistol' | 'pulse_pistol' | 'rail_pistol';
+  | 'arctic_sniper'
+  | 'nova_rifle'
+  | 'phase_carbine'
+  | 'scorch_lmg';
+export type PistolId =
+  | 'pistol'
+  | 'revolver'
+  | 'heavy_pistol'
+  | 'pulse_pistol'
+  | 'rail_pistol'
+  | 'shock_pistol'
+  | 'nova_revolver';
 export type KnifeId = 'knife';
 export type WeaponId = PrimaryWeaponId | PistolId | KnifeId;
 export type LoadoutSlot = 1 | 2 | 3;
@@ -32,7 +42,9 @@ export type MeleeStyle =
   | 'sapphire_hammer'
   | 'jade_dagger'
   | 'plasma_katana'
-  | 'void_sickle';
+  | 'void_sickle'
+  | 'ion_claymore'
+  | 'ember_spear';
 
 export interface OperatorAppearance {
   outfit?: OutfitStyle;

@@ -548,6 +548,52 @@ export function buildBlenderMapBlock(
       grp.add(hl);
     }
     grp.add(car, stripe, winBand, roofAc);
+  } else if (b.kind === 'generator') {
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: b.color,
+      roughness: 0.42,
+      metalness: 0.66,
+    });
+    const accentMat = new THREE.MeshStandardMaterial({
+      color: b.accent ?? 0xf59e0b,
+      emissive: b.accent ?? 0xf59e0b,
+      emissiveIntensity: 1.2,
+      roughness: 0.24,
+      metalness: 0.72,
+    });
+    const body = new THREE.Mesh(makeBeveledBox(b.w, b.h, b.d, 0.12), bodyMat);
+    body.position.y = b.h / 2;
+    body.castShadow = cast;
+    body.receiveShadow = cast;
+    const coil = new THREE.Mesh(new THREE.TorusGeometry(b.w * 0.34, 0.09, 8, 20), accentMat);
+    coil.position.set(0, b.h * 0.58, b.d / 2 + 0.05);
+    const fan = new THREE.Mesh(new THREE.CylinderGeometry(b.w * 0.25, b.w * 0.25, 0.1, 16), accentMat);
+    fan.rotation.x = Math.PI / 2;
+    fan.position.set(0, b.h * 0.58, b.d / 2 + 0.12);
+    grp.add(body, coil, fan);
+    ctx.animatedProps.push(fan);
+  } else if (b.kind === 'antenna') {
+    const metalMat = new THREE.MeshStandardMaterial({
+      color: b.color,
+      roughness: 0.35,
+      metalness: 0.82,
+    });
+    const signalMat = new THREE.MeshStandardMaterial({
+      color: b.accent ?? 0x22d3ee,
+      emissive: b.accent ?? 0x22d3ee,
+      emissiveIntensity: 1.35,
+      roughness: 0.2,
+    });
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.18, b.h, 10), metalMat);
+    mast.position.y = b.h / 2;
+    const dish = new THREE.Mesh(new THREE.SphereGeometry(b.w * 1.45, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), signalMat);
+    dish.scale.set(1, 0.35, 1);
+    dish.position.y = b.h * 0.72;
+    dish.rotation.x = -0.45;
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), signalMat);
+    beacon.position.y = b.h + 0.18;
+    grp.add(mast, dish, beacon);
+    ctx.animatedProps.push(beacon);
   } else if (b.kind === 'neon_sign') {
     const bldg = new THREE.Mesh(
       makeBeveledBox(b.w, b.h, b.d, 0.12),

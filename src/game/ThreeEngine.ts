@@ -196,6 +196,7 @@ export class ThreeEngine {
   private clock = new THREE.Clock();
   private frameId = 0;
   private lastLowPerformanceFrameAt = 0;
+  private lastAmbientUpdateAt = 0;
   private performanceCheckStartedAt = 0;
   private previousPerformanceFrameAt = 0;
   private slowFrameStreak = 0;
@@ -282,11 +283,16 @@ export class ThreeEngine {
     auto_shotgun: WEAPONS.auto_shotgun.magSize,
     sniper: WEAPONS.sniper.magSize,
     arctic_sniper: WEAPONS.arctic_sniper.magSize,
+    nova_rifle: WEAPONS.nova_rifle.magSize,
+    phase_carbine: WEAPONS.phase_carbine.magSize,
+    scorch_lmg: WEAPONS.scorch_lmg.magSize,
     pistol: WEAPONS.pistol.magSize,
     revolver: WEAPONS.revolver.magSize,
     heavy_pistol: WEAPONS.heavy_pistol.magSize,
     pulse_pistol: WEAPONS.pulse_pistol.magSize,
     rail_pistol: WEAPONS.rail_pistol.magSize,
+    shock_pistol: WEAPONS.shock_pistol.magSize,
+    nova_revolver: WEAPONS.nova_revolver.magSize,
     knife: 1,
   };
   private reloading = false;
@@ -390,7 +396,7 @@ export class ThreeEngine {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
     this.renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio || 1, this.lowPerformanceMode ? 0.9 : 1.25)
+      Math.min(window.devicePixelRatio || 1, this.lowPerformanceMode ? 0.72 : 1.0)
     );
     const initW = container.clientWidth || window.innerWidth;
     const initH = container.clientHeight || window.innerHeight;
@@ -429,7 +435,7 @@ export class ThreeEngine {
     this.sunLight = new THREE.DirectionalLight(0xfff4d6, 1.45);
     this.sunLight.position.set(45, 68, 36);
     this.sunLight.castShadow = !this.lowPerformanceMode;
-    const shadowMapSize = this.lowPerformanceMode ? 512 : 768;
+    const shadowMapSize = this.lowPerformanceMode ? 512 : 640;
     this.sunLight.shadow.mapSize.set(shadowMapSize, shadowMapSize);
     this.sunLight.shadow.camera.near = 5;
     this.sunLight.shadow.camera.far = 190;
@@ -689,6 +695,8 @@ export class ThreeEngine {
       weaponId === 'heavy_pistol' ||
       weaponId === 'pulse_pistol' ||
       weaponId === 'rail_pistol' ||
+      weaponId === 'shock_pistol' ||
+      weaponId === 'nova_revolver' ||
       weaponId === 'knife';
     this.leftArmGroup.visible = weaponId !== 'knife';
     if (isOneHanded) {
@@ -2646,6 +2654,10 @@ export class ThreeEngine {
 
   private tick = (frameTime?: number) => {
     if (this.disposed) return;
+    if (document.hidden) {
+      this.frameId = requestAnimationFrame(this.tick);
+      return;
+    }
     if (frameTime !== undefined) {
       this.evaluateFramePerformance(frameTime);
     }
@@ -2691,7 +2703,8 @@ export class ThreeEngine {
     }
 
     // Animate atmospheric map particles
-    if (this.ambientParticles) {
+    if (this.ambientParticles && now - this.lastAmbientUpdateAt >= (this.lowPerformanceMode ? 50 : 33)) {
+      this.lastAmbientUpdateAt = now;
       const posAttr = this.ambientParticles.geometry.getAttribute('position') as THREE.BufferAttribute;
       const { speeds, halfX, halfZ, isRising } = this.ambientParticles.userData as {
         speeds: Float32Array;

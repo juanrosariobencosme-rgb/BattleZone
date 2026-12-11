@@ -191,6 +191,72 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     tracerColor: '#e0f2fe',
     hasScope: true,
   },
+  nova_rifle: {
+    id: 'nova_rifle',
+    slot: 1,
+    name: 'Nova-X Rifle Adaptativo',
+    shortName: 'Nova-X',
+    category: 'Rifle Modular',
+    damage: 27,
+    headshotMult: 1.82,
+    fireRateMs: 92,
+    magSize: 32,
+    reloadMs: 1500,
+    range: 145,
+    pellets: 1,
+    hipSpread: 0.023,
+    adsSpread: 0.0026,
+    adsFov: 55,
+    moveSpeedMult: 1.02,
+    auto: true,
+    recoilPitch: 0.014,
+    recoilYaw: 0.006,
+    tracerColor: '#f0abfc',
+  },
+  phase_carbine: {
+    id: 'phase_carbine',
+    slot: 1,
+    name: 'Fase-17 Carabina de Pulso',
+    shortName: 'Fase-17',
+    category: 'Carabina Energética',
+    damage: 31,
+    headshotMult: 1.88,
+    fireRateMs: 132,
+    magSize: 24,
+    reloadMs: 1580,
+    range: 155,
+    pellets: 1,
+    hipSpread: 0.019,
+    adsSpread: 0.0018,
+    adsFov: 52,
+    moveSpeedMult: 0.98,
+    auto: true,
+    recoilPitch: 0.017,
+    recoilYaw: 0.004,
+    tracerColor: '#67e8f9',
+  },
+  scorch_lmg: {
+    id: 'scorch_lmg',
+    slot: 1,
+    name: 'Scorch-60 Ametralladora Térmica',
+    shortName: 'Scorch-60',
+    category: 'LMG de Calor',
+    damage: 26,
+    headshotMult: 1.58,
+    fireRateMs: 82,
+    magSize: 60,
+    reloadMs: 2350,
+    range: 148,
+    pellets: 1,
+    hipSpread: 0.034,
+    adsSpread: 0.005,
+    adsFov: 57,
+    moveSpeedMult: 0.9,
+    auto: true,
+    recoilPitch: 0.014,
+    recoilYaw: 0.012,
+    tracerColor: '#fb7185',
+  },
 
   // Slot 2: Secondary Pistols
   pistol: {
@@ -303,6 +369,50 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     recoilYaw: 0.006,
     tracerColor: '#f0abfc',
   },
+  shock_pistol: {
+    id: 'shock_pistol',
+    slot: 2,
+    name: 'Volt-12 Pistola de Choque',
+    shortName: 'Volt-12',
+    category: 'Pistola Eléctrica',
+    damage: 31,
+    headshotMult: 1.92,
+    fireRateMs: 155,
+    magSize: 20,
+    reloadMs: 1200,
+    range: 108,
+    pellets: 1,
+    hipSpread: 0.016,
+    adsSpread: 0.0018,
+    adsFov: 63,
+    moveSpeedMult: 1.16,
+    auto: true,
+    recoilPitch: 0.011,
+    recoilYaw: 0.004,
+    tracerColor: '#a5b4fc',
+  },
+  nova_revolver: {
+    id: 'nova_revolver',
+    slot: 2,
+    name: 'Nova .60 Revólver de Riel',
+    shortName: 'Nova .60',
+    category: 'Revólver Magnético',
+    damage: 62,
+    headshotMult: 2.3,
+    fireRateMs: 580,
+    magSize: 5,
+    reloadMs: 1700,
+    range: 145,
+    pellets: 1,
+    hipSpread: 0.024,
+    adsSpread: 0.0008,
+    adsFov: 58,
+    moveSpeedMult: 1.07,
+    auto: false,
+    recoilPitch: 0.047,
+    recoilYaw: 0.007,
+    tracerColor: '#fde68a',
+  },
 
   // Slot 3: Melee Knife/Blade (cosmetic style selected from MELEE_LIST)
   knife: {
@@ -339,6 +449,9 @@ export const PRIMARY_WEAPONS: WeaponDef[] = [
   WEAPONS.auto_shotgun,
   WEAPONS.sniper,
   WEAPONS.arctic_sniper,
+  WEAPONS.nova_rifle,
+  WEAPONS.phase_carbine,
+  WEAPONS.scorch_lmg,
 ];
 
 export const PISTOL_WEAPONS: WeaponDef[] = [
@@ -347,6 +460,8 @@ export const PISTOL_WEAPONS: WeaponDef[] = [
   WEAPONS.heavy_pistol,
   WEAPONS.pulse_pistol,
   WEAPONS.rail_pistol,
+  WEAPONS.shock_pistol,
+  WEAPONS.nova_revolver,
 ];
 
 export const WEAPON_LIST: WeaponDef[] = [
@@ -364,8 +479,19 @@ export const PRIMARY_IDS: PrimaryWeaponId[] = [
   'auto_shotgun',
   'sniper',
   'arctic_sniper',
+  'nova_rifle',
+  'phase_carbine',
+  'scorch_lmg',
 ];
-export const PISTOL_IDS: PistolId[] = ['pistol', 'revolver', 'heavy_pistol', 'pulse_pistol', 'rail_pistol'];
+export const PISTOL_IDS: PistolId[] = [
+  'pistol',
+  'revolver',
+  'heavy_pistol',
+  'pulse_pistol',
+  'rail_pistol',
+  'shock_pistol',
+  'nova_revolver',
+];
 
 export const MELEES: Record<MeleeStyle, MeleeDef> = {
   tactical: {
@@ -424,6 +550,20 @@ export const MELEES: Record<MeleeStyle, MeleeDef> = {
     category: 'Hoja del Vacío',
     color: '#a855f7',
   },
+  ion_claymore: {
+    id: 'ion_claymore',
+    name: 'Claymore de Iones',
+    shortName: 'Claymore Ion',
+    category: 'Hoja Pesada',
+    color: '#60a5fa',
+  },
+  ember_spear: {
+    id: 'ember_spear',
+    name: 'Lanza de Brasas',
+    shortName: 'Lanza Brasas',
+    category: 'Arma de Alcance',
+    color: '#fb923c',
+  },
 };
 
 export const MELEE_LIST: MeleeDef[] = [
@@ -435,6 +575,8 @@ export const MELEE_LIST: MeleeDef[] = [
   MELEES.jade_dagger,
   MELEES.plasma_katana,
   MELEES.void_sickle,
+  MELEES.ion_claymore,
+  MELEES.ember_spear,
 ];
 
 export const GRENADES: Record<GrenadeId, GrenadeDef> = {

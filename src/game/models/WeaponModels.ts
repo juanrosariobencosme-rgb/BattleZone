@@ -102,7 +102,7 @@ export function createBlenderWeaponMesh(
     return m;
   };
 
-  if (id === 'ar') {
+  if (id === 'ar' || id === 'nova_rifle' || id === 'phase_carbine') {
     // Bullpup Tactical Assault Rifle (inspired by SA80/Blender bullpup + sci-fi rail cores)
     const bullpupChassis = makeExtrudedSilhouette(
       [
@@ -255,7 +255,7 @@ export function createBlenderWeaponMesh(
     dmrMag.userData.animMag = true;
     const bolt = add(makeBeveledBox(0.024, 0.016, 0.06, 0.003), metalMat, 0.034, 0.034, -0.02);
     bolt.userData.animSlide = true;
-  } else if (id === 'lmg') {
+  } else if (id === 'lmg' || id === 'scorch_lmg') {
     // Titan-M249 Squad Automatic Machine Gun (matching 22bad8a7 bottom-right LMG!)
     const lmgBody = makeExtrudedSilhouette(
       [
@@ -647,7 +647,12 @@ export function createBlenderWeaponMesh(
     add(makeBeveledBox(0.038, 0.03, 0.024, 0.004), darkMat, 0, 0.078, 0.02);
     add(makeBeveledBox(0.038, 0.03, 0.024, 0.004), darkMat, 0, 0.078, -0.09);
     add(new THREE.CircleGeometry(0.033, 16), glassMat, 0, 0.11, -0.252);
-  } else if (id === 'pistol' || id === 'pulse_pistol' || id === 'rail_pistol') {
+  } else if (
+    id === 'pistol' ||
+    id === 'pulse_pistol' ||
+    id === 'rail_pistol' ||
+    id === 'shock_pistol'
+  ) {
     // Sculpted Sci-Fi Tactical Sidearm (matching 1_411056e8 row 1-2)
     const frame = makeExtrudedSilhouette(
       [
@@ -749,7 +754,7 @@ export function createBlenderWeaponMesh(
     hpMag.userData.animMag = true;
     add(makeBeveledBox(0.032, 0.026, 0.08, 0.005), darkMat, 0, -0.028, -0.17);
     add(new THREE.CircleGeometry(0.01, 10), redPinMat, 0, -0.028, -0.212);
-  } else if (id === 'revolver') {
+  } else if (id === 'revolver' || id === 'nova_revolver') {
     // Sculpted .44 Tactical Revolver (matching 1_411056e8 top-right & row-2 right)
     const revFrame = makeExtrudedSilhouette(
       [
@@ -859,6 +864,58 @@ export function createMeleeWeaponMesh(
     grip.position.set(0, -0.17, -0.06);
     grip.rotation.x = -0.16;
     grp.add(blade, guard, grip);
+    return grp;
+  }
+
+  if (style === 'ion_claymore') {
+    const ionMat = new THREE.MeshPhysicalMaterial({
+      color: 0x60a5fa,
+      emissive: 0x2563eb,
+      emissiveIntensity: 1.35,
+      metalness: 0.72,
+      roughness: 0.16,
+      clearcoat: 0.9,
+    });
+    const blade = new THREE.Mesh(
+      makeExtrudedSilhouette(
+        [[-0.04, -0.16], [0.04, -0.16], [0.08, 0.23], [0, 0.34], [-0.08, 0.23]],
+        0.026,
+        0.004
+      ),
+      ionMat
+    );
+    blade.position.set(0, 0.03, -0.06);
+    const guard = new THREE.Mesh(makeBeveledBox(0.17, 0.025, 0.05, 0.004), darkMat);
+    guard.position.set(0, -0.11, -0.06);
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.18, 12), gripMat);
+    grip.position.set(0, -0.2, -0.06);
+    grip.rotation.x = -0.18;
+    grp.add(blade, guard, grip);
+    return grp;
+  }
+
+  if (style === 'ember_spear') {
+    const emberMat = new THREE.MeshPhysicalMaterial({
+      color: 0xfb923c,
+      emissive: 0xea580c,
+      emissiveIntensity: 1.55,
+      metalness: 0.48,
+      roughness: 0.22,
+      clearcoat: 0.8,
+    });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.46, 12), gripMat);
+    shaft.position.set(0, -0.01, -0.06);
+    shaft.rotation.x = -0.12;
+    const head = new THREE.Mesh(
+      makeExtrudedSilhouette(
+        [[-0.02, 0.04], [0.02, 0.04], [0.06, 0.22], [0, 0.31], [-0.06, 0.22]],
+        0.018,
+        0.004
+      ),
+      emberMat
+    );
+    head.position.set(0, 0.19, -0.08);
+    grp.add(shaft, head);
     return grp;
   }
 

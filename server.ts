@@ -467,11 +467,16 @@ function reconcileBots(room: Room) {
       'auto_shotgun',
       'sniper',
       'arctic_sniper',
+      'nova_rifle',
+      'phase_carbine',
+      'scorch_lmg',
       'pistol',
       'revolver',
       'heavy_pistol',
       'pulse_pistol',
       'rail_pistol',
+      'shock_pistol',
+      'nova_revolver',
     ];
     while (bots.length < needed) {
       const id = uid('bot');

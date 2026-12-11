@@ -122,6 +122,8 @@ const MELEE_OPTIONS: { id: MeleeStyle; label: string }[] = [
   { id: 'amethyst_sword', label: 'Espada Amatista' },
   { id: 'sapphire_hammer', label: 'Martillo Zafiro' },
   { id: 'jade_dagger', label: 'Daga Jade' },
+  { id: 'ion_claymore', label: 'Claymore Ion' },
+  { id: 'ember_spear', label: 'Lanza de Brasas' },
   { id: 'plasma_katana', label: 'Katana Plasma' },
   { id: 'void_sickle', label: 'Guadaña Vacío' },
 ];

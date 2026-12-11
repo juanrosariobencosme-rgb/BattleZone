@@ -14,7 +14,9 @@ export type MapBlockKind =
   | 'sandbag'
   | 'tree'
   | 'train'
-  | 'neon_sign';
+  | 'neon_sign'
+  | 'generator'
+  | 'antenna';
 
 export type RampDir = 'posX' | 'negX' | 'posZ' | 'negZ';
 
@@ -370,6 +372,8 @@ export const MAPS: Record<MapId, GameMapDef> = {
       hazardBarrel(-24, -4),
       hazardBarrel(24, 4),
       hazardBarrel(0, 3.45 - 0.0 + 0, 3.45),
+      { x: -18, y: 0, z: 22, w: 3.2, h: 2.1, d: 2.8, kind: 'generator', color: 0x334155, accent: 0xf59e0b },
+      { x: 18, y: 0, z: -22, w: 1.4, h: 6.8, d: 1.4, kind: 'antenna', color: 0x475569, accent: 0x22d3ee },
     ],
     [
       { x: 0, y: 3.45, z: 0 },
@@ -454,6 +458,8 @@ export const MAPS: Record<MapId, GameMapDef> = {
       hazardBarrel(20, 14),
       hazardBarrel(-8, 22),
       hazardBarrel(8, -22),
+      { x: -10, y: 0, z: 34, w: 3.2, h: 2.1, d: 2.8, kind: 'generator', color: 0x9a6d38, accent: 0xeab308 },
+      { x: 10, y: 0, z: -34, w: 1.4, h: 6.8, d: 1.4, kind: 'antenna', color: 0x78350f, accent: 0xfacc15 },
     ],
     [
       { x: 0, y: 3.35, z: 0 },
@@ -519,6 +525,8 @@ export const MAPS: Record<MapId, GameMapDef> = {
       hazardBarrel(24, -5),
       hazardBarrel(0, -19),
       hazardBarrel(0, 19),
+      { x: -34, y: 0, z: 34, w: 3.2, h: 2.1, d: 2.8, kind: 'generator', color: 0x0f172a, accent: 0x06b6d4 },
+      { x: 34, y: 0, z: -34, w: 1.4, h: 6.8, d: 1.4, kind: 'antenna', color: 0x1e293b, accent: 0xf59e0b },
     ],
     [
       { x: 0, y: 3.3, z: 0 },
@@ -582,6 +590,8 @@ export const MAPS: Record<MapId, GameMapDef> = {
       hazardBarrel(-22, 16),
       hazardBarrel(22, -16),
       hazardBarrel(0, 0),
+      { x: -34, y: 0, z: 0, w: 3.2, h: 2.1, d: 2.8, kind: 'generator', color: 0x334155, accent: 0xfacc15 },
+      { x: 34, y: 0, z: 0, w: 1.4, h: 6.8, d: 1.4, kind: 'antenna', color: 0x475569, accent: 0x38bdf8 },
     ],
     [
       { x: 0, y: 3.7, z: -24 },
@@ -646,6 +656,8 @@ export const MAPS: Record<MapId, GameMapDef> = {
       hazardBarrel(18, 2),
       hazardBarrel(0, -17),
       hazardBarrel(0, 17),
+      { x: -34, y: 0, z: -34, w: 3.2, h: 2.1, d: 2.8, kind: 'generator', color: 0x334155, accent: 0xf97316 },
+      { x: 34, y: 0, z: 34, w: 1.4, h: 6.8, d: 1.4, kind: 'antenna', color: 0x475569, accent: 0xfbbf24 },
     ],
     [
       { x: 0, y: 3.0, z: 0 },
@@ -704,6 +716,8 @@ export const MAPS: Record<MapId, GameMapDef> = {
       hazardBarrel(12, 12),
       hazardBarrel(-26, 2),
       hazardBarrel(26, -2),
+      { x: -32, y: 0, z: 30, w: 3.2, h: 2.1, d: 2.8, kind: 'generator', color: 0x44403c, accent: 0xf59e0b },
+      { x: 32, y: 0, z: -30, w: 1.4, h: 6.8, d: 1.4, kind: 'antenna', color: 0x57534e, accent: 0xfacc15 },
     ],
     [
       { x: -18, y: 3.3, z: -18 },
@@ -772,6 +786,8 @@ export const MAPS: Record<MapId, GameMapDef> = {
       hazardBarrel(24, -4),
       hazardBarrel(0, -18),
       hazardBarrel(0, 18),
+      { x: -34, y: 0, z: -10, w: 3.2, h: 2.1, d: 2.8, kind: 'generator', color: 0x334155, accent: 0x38bdf8 },
+      { x: 34, y: 0, z: 10, w: 1.4, h: 6.8, d: 1.4, kind: 'antenna', color: 0x475569, accent: 0xe0f2fe },
     ],
     [
       { x: 0, y: 3.55, z: 0 },
@@ -837,6 +853,8 @@ export const MAPS: Record<MapId, GameMapDef> = {
       hazardBarrel(26, 12),
       hazardBarrel(0, -24),
       hazardBarrel(0, 24),
+      { x: -30, y: 0, z: -30, w: 3.2, h: 2.1, d: 2.8, kind: 'generator', color: 0x57534e, accent: 0x22c55e },
+      { x: 30, y: 0, z: 30, w: 1.4, h: 6.8, d: 1.4, kind: 'antenna', color: 0x78716c, accent: 0xfacc15 },
     ],
     [
       { x: 0, y: 3.15, z: 0 },
@@ -894,6 +912,8 @@ export const MAPS: Record<MapId, GameMapDef> = {
       hazardBarrel(6, -12),
       ...climbStack(-42, -12, 'posX', 0x334155),
       ...climbStack(42, 12, 'negX', 0x334155),
+      { x: -30, y: 0, z: 30, w: 3.2, h: 2.1, d: 2.8, kind: 'generator', color: 0x1e293b, accent: 0xf43f5e },
+      { x: 30, y: 0, z: -30, w: 1.4, h: 6.8, d: 1.4, kind: 'antenna', color: 0x334155, accent: 0x06b6d4 },
     ],
     [
       { x: 0, y: 3.2, z: 0 },
@@ -952,6 +972,8 @@ export const MAPS: Record<MapId, GameMapDef> = {
       hazardBarrel(10, -12),
       hazardBarrel(-29, -15),
       hazardBarrel(29, 15),
+      { x: -30, y: 0, z: 0, w: 3.2, h: 2.1, d: 2.8, kind: 'generator', color: 0x334155, accent: 0x10b981 },
+      { x: 30, y: 0, z: 0, w: 1.4, h: 6.8, d: 1.4, kind: 'antenna', color: 0x475569, accent: 0x6ee7b7 },
     ],
     [
       { x: -19, y: 3.4, z: 0 },

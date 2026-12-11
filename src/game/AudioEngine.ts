@@ -92,7 +92,10 @@ class ProceduralAudioEngine {
     const isHeavySniper = weaponId === 'sniper' || weaponId === 'arctic_sniper';
     const isSuppressed = weaponId === 'arctic_sniper' || weaponId === 'smg';
     const isHeavyHandgun =
-      weaponId === 'revolver' || weaponId === 'heavy_pistol' || weaponId === 'rail_pistol';
+      weaponId === 'revolver' ||
+      weaponId === 'heavy_pistol' ||
+      weaponId === 'rail_pistol' ||
+      weaponId === 'nova_revolver';
     const isEnergyPistol = weaponId === 'pulse_pistol';
     const isShotgun = weaponId === 'shotgun' || weaponId === 'auto_shotgun';
 
@@ -101,7 +104,7 @@ class ProceduralAudioEngine {
     const subGain = ctx.createGain();
     sub.type = isHeavySniper || isHeavyHandgun ? 'sawtooth' : 'triangle';
     const f0 =
-      weaponId === 'rail_pistol'
+      weaponId === 'rail_pistol' || weaponId === 'nova_revolver'
         ? 150
         : weaponId === 'pulse_pistol'
           ? 760
@@ -127,7 +130,7 @@ class ProceduralAudioEngine {
                           ? 235
                           : 185;
     const bodyDur =
-      weaponId === 'rail_pistol'
+      weaponId === 'rail_pistol' || weaponId === 'nova_revolver'
         ? 0.76
         : weaponId === 'pulse_pistol'
           ? 0.48

@@ -197,6 +197,8 @@ export const ShopModal: React.FC<ShopModalProps> = ({ profile, onUpdateProfile, 
 
   const firearmCategories = [...PRIMARY_WEAPONS, ...PISTOL_WEAPONS];
   const upgradeCosts = [320, 420, 620];
+  const selectedWeaponId =
+    category === 'knife' || category === 'grenade' ? profile.selectedPrimary : category;
   const upgradeLevel =
     category === 'knife' || category === 'grenade'
       ? 0
@@ -473,7 +475,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({ profile, onUpdateProfile, 
                 })}
               </div>
             </div>
-          ) : (
+          ) : tab === 'reticle' ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
               <div className="space-y-5">
                 <div>
@@ -614,6 +616,68 @@ export const ShopModal: React.FC<ShopModalProps> = ({ profile, onUpdateProfile, 
                   )}
                 </div>
                 <span className="text-xs text-slate-400 mt-3">Vista previa en combate</span>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-5">
+              <div>
+                <h3 className="font-display text-lg font-bold text-white">Potencia de armas</h3>
+                <p className="mt-1 text-xs text-slate-400">
+                  Cada nivel añade +5 de daño. Costos: 320, 420 y 620 Strike Coins.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {firearmCategories.map((weapon) => (
+                  <button
+                    key={weapon.id}
+                    type="button"
+                    onClick={() => setCategory(weapon.id as WeaponId)}
+                    className={`rounded-lg border px-3 py-2 text-xs font-bold ${
+                      category === weapon.id
+                        ? 'border-amber-400 bg-amber-400/15 text-amber-200'
+                        : 'border-slate-800 bg-slate-950 text-slate-400'
+                    }`}
+                  >
+                    {weapon.shortName}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-col items-center gap-4 rounded-xl border border-slate-800 bg-slate-950/75 p-6 text-center">
+                <WeaponSilhouette category={selectedWeaponId} primary="#64748b" accent="#fbbf24" />
+                <div>
+                  <h4 className="font-display text-xl font-bold text-white">{WEAPONS[selectedWeaponId].name}</h4>
+                  <p className="mt-1 text-sm text-slate-300">
+                    Nivel {upgradeLevel}/3 · +{upgradeLevel * 5} daño
+                  </p>
+                </div>
+                <div className="grid w-full grid-cols-3 gap-2">
+                  {upgradeCosts.map((cost, index) => {
+                    const tierLevel = index + 1;
+                    const owned = upgradeLevel >= tierLevel;
+                    return (
+                      <div
+                        key={cost}
+                        className={`rounded-lg border px-2 py-2 text-[11px] ${
+                          owned
+                            ? 'border-emerald-400/60 bg-emerald-500/10 text-emerald-300'
+                            : 'border-slate-700 bg-slate-900 text-slate-400'
+                        }`}
+                      >
+                        <div className="font-bold">Nivel {tierLevel}</div>
+                        <div>+{tierLevel * 5} daño</div>
+                        <div className="mt-1 font-mono-num">{cost} coins</div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => purchaseDamageUpgrade(selectedWeaponId)}
+                  disabled={upgradeLevel >= 3 || profile.coins < nextUpgradeCost}
+                  className="rounded-lg bg-amber-400 px-5 py-2.5 text-sm font-extrabold text-slate-950 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  {upgradeLevel >= 3 ? 'Mejora máxima' : `Comprar siguiente nivel · ${nextUpgradeCost} coins`}
+                </button>
               </div>
             </div>
           )}
