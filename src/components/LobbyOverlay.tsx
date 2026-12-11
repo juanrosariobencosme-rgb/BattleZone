@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   Check,
+  ChevronLeft,
+  ChevronRight,
   Coins,
   Flame,
   Link2,
@@ -90,6 +92,9 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
   const [copiedRoomId, setCopiedRoomId] = useState<string | null>(null);
   const [modeFilter, setModeFilter] = useState<'ALL' | GameMode>('ALL');
   const [leaderboardMode, setLeaderboardMode] = useState<'kills' | 'damage'>('kills');
+  const [roomPage, setRoomPage] = useState(0);
+  const [mobilePanel, setMobilePanel] = useState<'loadout' | 'rooms'>('rooms');
+  const [mobileLoadoutTab, setMobileLoadoutTab] = useState<'primary' | 'pistol' | 'melee' | 'grenade'>('primary');
 
   const [roomName, setRoomName] = useState('Arena Rivals 4v4');
   const [mode, setMode] = useState<GameMode>('4v4');
@@ -118,6 +123,9 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
 
   const mapsUntilAd = AdManager.getMapsUntilNextAd(profile.mapasJugados);
   const filteredRooms = modeFilter === 'ALL' ? rooms : rooms.filter((r) => r.mode === modeFilter);
+  const roomsPerPage = 3;
+  const roomPageCount = Math.max(1, Math.ceil(filteredRooms.length / roomsPerPage));
+  const visibleRooms = filteredRooms.slice(roomPage * roomsPerPage, roomPage * roomsPerPage + roomsPerPage);
   const rankedPlayers = [...leaderboard].sort((a, b) =>
     leaderboardMode === 'kills' ? b.kills - a.kills : b.damage - a.damage
   );
@@ -148,16 +156,20 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
     onToggleCustomizer(open);
   };
 
+  useEffect(() => {
+    setRoomPage(0);
+  }, [modeFilter]);
+
   return (
     <div
-      className={`lobby-overlay-enter fixed inset-0 z-20 flex flex-col justify-between p-4 md:p-6 overflow-y-auto ${
+      className={`lobby-overlay-enter fixed inset-0 z-20 flex h-screen min-h-0 flex-col overflow-hidden p-3 md:p-4 ${
         showCustomizer
           ? 'bg-gradient-to-r from-[#050811]/92 via-transparent to-[#050811]/15'
           : 'bg-gradient-to-r from-[#050811]/90 via-[#050811]/25 to-[#050811]/88'
       }`}
     >
       {/* Top Esports Command Header */}
-      <div className="flex items-center justify-between gap-4 flex-wrap max-w-7xl w-full mx-auto">
+      <div className="flex h-[76px] shrink-0 items-center justify-between gap-4 max-w-[1600px] w-full mx-auto">
         <div className="flex items-center gap-4">
           <img
             src="/assets/aistudio/image_643f0ca4.png"
@@ -165,7 +177,7 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
             className="h-14 w-auto rounded-xl border-2 border-cyan-400/50 shadow-xl object-cover"
             referrerPolicy="no-referrer"
           />
-          <div>
+          <div className="lobby-nickname">
             <h1 className="font-display text-2xl md:text-3xl font-extrabold tracking-wider text-white">
               WEB STRIKE <span className="text-cyan-400">RIVALS</span>
             </h1>
@@ -174,7 +186,7 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
             </p>
           </div>
 
-          <div className="fixed right-4 top-24 z-30 hidden w-64 rounded-xl border border-cyan-400/25 bg-[#070c18]/92 p-3 shadow-xl xl:block">
+          <div className="fixed right-4 top-[88px] z-30 hidden w-56 rounded-xl border border-cyan-400/25 bg-[#070c18]/92 p-2.5 shadow-xl 2xl:block">
             <div className="mb-2 flex items-center justify-between">
               <span className="font-display text-xs font-bold text-white">TOP 50 GLOBAL</span>
               <div className="flex rounded bg-slate-950 p-0.5">
@@ -194,7 +206,7 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
                 </button>
               </div>
             </div>
-            <div className="max-h-72 space-y-1 overflow-y-auto">
+            <div className="max-h-44 space-y-1 overflow-hidden">
               {rankedPlayers.map((player, index) => (
                 <div key={player.id} className="flex items-center gap-2 rounded bg-slate-950/75 px-2 py-1 text-[11px]">
                   <span className="w-5 font-mono-num text-slate-500">#{index + 1}</span>
@@ -256,9 +268,36 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
       </div>
 
       {/* Left Loadout Panel (or Left Customizer Studio) + Open Center 3D Operator Showcase + Right Server Browser */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 my-auto py-3 max-w-7xl w-full mx-auto items-center">
+      <div className="flex h-10 shrink-0 items-center gap-2 lg:hidden">
+        <button
+          type="button"
+          onClick={() => setMobilePanel('loadout')}
+          className={`flex-1 rounded-lg border px-3 py-2 text-xs font-bold ${
+            mobilePanel === 'loadout'
+              ? 'border-cyan-400 bg-cyan-400 text-slate-950'
+              : 'border-slate-700 bg-slate-950/80 text-slate-300'
+          }`}
+        >
+          Mi carga
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobilePanel('rooms')}
+          className={`flex-1 rounded-lg border px-3 py-2 text-xs font-bold ${
+            mobilePanel === 'rooms'
+              ? 'border-cyan-400 bg-cyan-400 text-slate-950'
+              : 'border-slate-700 bg-slate-950/80 text-slate-300'
+          }`}
+        >
+          Salas activas
+        </button>
+      </div>
+
+      <div
+        className={`lobby-layout mobile-panel-${mobilePanel} min-h-0 flex-1 gap-3 max-w-[1600px] w-full mx-auto items-stretch`}
+      >
         {showCustomizer ? (
-          <div className="lg:col-span-5">
+          <div className="lobby-customizer min-h-0">
             <OperatorCustomizerPanel
               appearance={profile.appearance}
               onChange={(nextAppearance) => onUpdateProfile({ ...profile, appearance: nextAppearance })}
@@ -268,8 +307,10 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
           </div>
         ) : (
         /* Left: Rivals 4-Slot Loadout & Quick Play */
-        <div className="lg:col-span-4 rounded-2xl border-2 border-cyan-400/35 bg-[#070c18]/94 p-4 flex flex-col gap-4 shadow-2xl">
-          <div>
+        <div
+          className={`lobby-loadout mobile-loadout-${mobileLoadoutTab} min-h-0 rounded-2xl border-2 border-cyan-400/35 bg-[#070c18]/94 p-3 flex flex-col gap-2.5 shadow-2xl overflow-hidden`}
+        >
+          <div className="lobby-nickname">
             <div className="flex items-center justify-between mb-1">
               <label htmlFor="nickname-input" className="block text-xs font-bold text-cyan-300">
                 Apodo de Operador
@@ -284,6 +325,28 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
                 <UserCog className="w-3.5 h-3.5" /> Apariencia 3D
               </button>
             </div>
+
+            <div className="mobile-loadout-tabs hidden grid-cols-4 gap-1">
+              {([
+                ['primary', 'Principal'],
+                ['pistol', 'Pistola'],
+                ['melee', 'Blanca'],
+                ['grenade', 'Granada'],
+              ] as const).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setMobileLoadoutTab(id)}
+                  className={`rounded-md border px-1 py-1.5 text-[10px] font-bold ${
+                    mobileLoadoutTab === id
+                      ? 'border-cyan-400 bg-cyan-400 text-slate-950'
+                      : 'border-slate-700 bg-slate-950 text-slate-400'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <input
               id="nickname-input"
               type="text"
@@ -296,7 +359,7 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
           </div>
 
           {/* Slot 1: Primary (8 weapons) */}
-          <div>
+          <div className="lobby-primary">
             <div className="flex items-center justify-between mb-1">
               <span className="text-[11px] font-extrabold text-cyan-300 uppercase tracking-wider">
                 1 · Arma Principal ({PRIMARY_WEAPONS.length})
@@ -305,7 +368,7 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
                 {profile.equippedSkins[profile.selectedPrimary]}
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto pr-1">
+            <div className="grid grid-cols-4 gap-1">
               {PRIMARY_WEAPONS.map((w) => (
                 <button
                   key={w.id}
@@ -328,11 +391,11 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
           </div>
 
           {/* Slot 2: Secondary Pistols (3 pistols) */}
-          <div>
+          <div className="lobby-pistol">
             <div className="text-[11px] font-extrabold text-cyan-300 uppercase tracking-wider mb-1">
               2 · Pistola Secundaria ({PISTOL_WEAPONS.length})
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-5 gap-1">
               {PISTOL_WEAPONS.map((p) => (
                 <button
                   key={p.id}
@@ -355,11 +418,11 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
           </div>
 
           {/* Slot 3: Dedicated Armas Blancas Section (6 melee weapons) */}
-          <div>
+          <div className="lobby-melee">
             <div className="text-[11px] font-extrabold text-emerald-300 uppercase tracking-wider mb-1 flex items-center gap-1.5">
               <Swords className="w-3.5 h-3.5" /> 3 · Armas Blancas ({MELEE_LIST.length})
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-4 gap-1">
               {MELEE_LIST.map((m) => {
                 const selected = (profile.appearance.meleeStyle ?? 'tactical') === m.id;
                 return (
@@ -390,11 +453,11 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
           </div>
 
           {/* Slot 4: Grenades (6 grenades) */}
-          <div>
+          <div className="lobby-grenade">
             <div className="text-[11px] font-extrabold text-amber-300 uppercase tracking-wider mb-1">
               4 / G · Granada Táctica ({GRENADE_LIST.length})
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-3 gap-1">
               {GRENADE_LIST.map((g) => (
                 <button
                   key={g.id}
@@ -422,13 +485,13 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
             </div>
           )}
 
-          <div className="space-y-2 pt-1">
+          <div className="lobby-actions grid grid-cols-2 gap-2 pt-1">
             <button
               onClick={() => {
                 AudioEngine.playUiClick();
                 onQuickPlay();
               }}
-              className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-display font-extrabold text-base tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg"
+              className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-display font-extrabold text-sm tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg"
             >
               <Zap className="w-5 h-5 fill-current" />
               PARTIDA RÁPIDA
@@ -439,14 +502,14 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
                 AudioEngine.playUiClick();
                 setShowCreate(true);
               }}
-              className="w-full py-2.5 px-4 rounded-xl bg-slate-800/95 hover:bg-slate-700 border border-slate-600/70 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors"
+              className="w-full py-2.5 px-3 rounded-xl bg-slate-800/95 hover:bg-slate-700 border border-slate-600/70 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors"
             >
               <Plus className="w-4 h-4 text-cyan-400" />
               Crear Sala Personalizada
             </button>
           </div>
 
-          <div className="pt-2.5 border-t border-slate-800/90 grid grid-cols-3 text-center text-xs">
+          <div className="lobby-stats pt-2.5 border-t border-slate-800/90 grid grid-cols-3 text-center text-xs">
             <div>
               <div className="text-slate-400">Bajas</div>
               <div className="font-mono-num font-bold text-white text-sm">{profile.kills}</div>
@@ -464,11 +527,15 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
         )}
 
         {/* Center Spacer: Leaves the 3D Operator Showcase clearly visible */}
-        <div className={`hidden lg:block pointer-events-none ${showCustomizer ? 'lg:col-span-7' : 'lg:col-span-3'}`} />
+        <div className="lobby-showcase hidden min-h-0 items-end justify-center pointer-events-none pb-6">
+          <div className="rounded-full border border-cyan-400/20 bg-slate-950/55 px-4 py-2 text-[10px] font-bold uppercase tracking-[0.22em] text-cyan-300/60">
+            Operador en vista previa
+          </div>
+        </div>
 
         {/* Right: Live Server Browser */}
         {!showCustomizer && (
-        <div className="lg:col-span-5 rounded-2xl border-2 border-slate-700/80 bg-[#070c18]/94 p-4 flex flex-col shadow-2xl">
+        <div className="lobby-rooms min-h-0 rounded-2xl border-2 border-slate-700/80 bg-[#070c18]/94 p-3 flex flex-col shadow-2xl overflow-hidden">
           <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
             <div>
               <h2 className="font-display text-lg font-extrabold text-white tracking-wide">
@@ -527,13 +594,13 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
             ))}
           </div>
 
-          <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 max-h-[370px]">
-            {filteredRooms.length === 0 ? (
+          <div className="flex-1 min-h-0 space-y-2">
+            {visibleRooms.length === 0 ? (
               <div className="h-44 flex items-center justify-center text-sm text-slate-400 border border-dashed border-slate-800 rounded-xl">
                 No hay salas activas en este filtro. ¡Crea una nueva sala!
               </div>
             ) : (
-              filteredRooms.map((room, index) => {
+              visibleRooms.map((room, index) => {
                 const mapInfo = getMapDef(room.mapId);
                 const total = room.realPlayers + room.botCount;
                 const fillPct = Math.min(100, (total / room.maxPlayers) * 100);
@@ -620,12 +687,39 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
               })
             )}
           </div>
+          {filteredRooms.length > roomsPerPage && (
+            <div className="flex items-center justify-between border-t border-slate-800 pt-2">
+              <span className="text-[10px] font-mono-num text-slate-500">
+                {roomPage * roomsPerPage + 1}–{Math.min((roomPage + 1) * roomsPerPage, filteredRooms.length)} / {filteredRooms.length}
+              </span>
+              <div className="flex gap-1">
+                <button
+                  type="button"
+                  onClick={() => setRoomPage((page) => Math.max(0, page - 1))}
+                  disabled={roomPage === 0}
+                  className="rounded-md border border-slate-700 bg-slate-900 p-1.5 text-slate-300 disabled:opacity-30"
+                  aria-label="Salas anteriores"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRoomPage((page) => Math.min(roomPageCount - 1, page + 1))}
+                  disabled={roomPage >= roomPageCount - 1}
+                  className="rounded-md border border-slate-700 bg-slate-900 p-1.5 text-slate-300 disabled:opacity-30"
+                  aria-label="Salas siguientes"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
         )}
       </div>
 
       {/* Bottom Controls Hint Bar */}
-      <div className="flex items-center justify-between text-xs text-slate-300 flex-wrap gap-2 max-w-7xl w-full mx-auto">
+      <div className="flex h-8 shrink-0 items-center justify-between text-[11px] text-slate-300 gap-2 max-w-[1600px] w-full mx-auto">
         <span>
           1 Principal · 2 Pistola · 3 Arma Blanca · 4/G Granada · W Correr · C Deslizar · B Armas · V Voz · T Chat
         </span>

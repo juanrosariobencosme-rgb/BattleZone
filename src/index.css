@@ -32,6 +32,95 @@
   animation: lobby-fade-in 320ms ease-out both;
 }
 
+.lobby-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.lobby-layout .lobby-loadout,
+.lobby-layout .lobby-rooms {
+  display: none;
+}
+
+.lobby-layout.mobile-panel-loadout .lobby-loadout,
+.lobby-layout.mobile-panel-rooms .lobby-rooms {
+  display: flex;
+}
+
+@media (min-width: 900px) {
+  .lobby-layout {
+    grid-template-columns: 270px minmax(180px, 1fr) 390px;
+  }
+
+  .lobby-layout .lobby-customizer {
+    grid-column: span 2;
+  }
+
+  .lobby-layout .lobby-showcase {
+    display: flex;
+  }
+
+  .lobby-layout .lobby-loadout,
+  .lobby-layout .lobby-rooms {
+    display: flex;
+  }
+}
+
+@media (max-width: 899px) {
+  .lobby-layout.mobile-panel-loadout .lobby-loadout {
+    display: flex !important;
+    gap: 0.35rem;
+    padding: 0.5rem;
+  }
+
+  .lobby-loadout .mobile-loadout-tabs {
+    display: grid;
+  }
+
+  .lobby-loadout .lobby-primary,
+  .lobby-loadout .lobby-pistol,
+  .lobby-loadout .lobby-melee,
+  .lobby-loadout .lobby-grenade {
+    display: none;
+  }
+
+  .lobby-loadout.mobile-loadout-primary .lobby-primary,
+  .lobby-loadout.mobile-loadout-pistol .lobby-pistol,
+  .lobby-loadout.mobile-loadout-melee .lobby-melee,
+  .lobby-loadout.mobile-loadout-grenade .lobby-grenade {
+    display: block;
+  }
+
+  .lobby-loadout .lobby-stats {
+    display: none;
+  }
+
+  .lobby-loadout .lobby-primary .grid,
+  .lobby-loadout .lobby-melee .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .lobby-loadout .lobby-pistol .grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .lobby-loadout .lobby-grenade .grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .lobby-loadout .lobby-primary button,
+  .lobby-loadout .lobby-pistol button,
+  .lobby-loadout .lobby-melee button,
+  .lobby-loadout .lobby-grenade button {
+    padding: 0.35rem;
+  }
+
+  .lobby-loadout .lobby-primary button div:last-child,
+  .lobby-loadout .lobby-pistol button div:last-child {
+    display: none;
+  }
+}
+
 .lobby-room-card {
   animation: lobby-card-enter 360ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
   transition:
