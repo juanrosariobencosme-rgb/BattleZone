@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Check, Coins, Crosshair, Play, ShieldCheck, Sparkles, X } from 'lucide-react';
-import { GRENADE_LIST, MELEE_LIST, PISTOL_WEAPONS, PRIMARY_WEAPONS, SKIN_LIST } from '../shared/weapons';
+import { GRENADE_LIST, MELEE_LIST, PISTOL_WEAPONS, PRIMARY_WEAPONS, SKIN_LIST, WEAPONS } from '../shared/weapons';
 import type { MeleeStyle, PlayerProfile, ReticleStyle, SkinId, WeaponId } from '../shared/types';
 import { AdManager } from '../game/AdManager';
 import { AudioEngine } from '../game/AudioEngine';
@@ -161,7 +161,7 @@ const WeaponSilhouette: React.FC<{ category: ShopCategory; primary: string; acce
 };
 
 export const ShopModal: React.FC<ShopModalProps> = ({ profile, onUpdateProfile, onClose }) => {
-  const [tab, setTab] = useState<'skins' | 'reticle'>('skins');
+  const [tab, setTab] = useState<'skins' | 'reticle' | 'upgrades'>('skins');
   const [category, setCategory] = useState<ShopCategory>(profile.selectedPrimary);
   const [adPlaying, setAdPlaying] = useState(false);
   const [adSecondsLeft, setAdSecondsLeft] = useState(0);
@@ -192,6 +192,26 @@ export const ShopModal: React.FC<ShopModalProps> = ({ profile, onUpdateProfile, 
         ...profile.equippedSkins,
         [category]: skinId,
       },
+    });
+  };
+
+  const firearmCategories = [...PRIMARY_WEAPONS, ...PISTOL_WEAPONS];
+  const upgradeCosts = [320, 420, 620];
+  const upgradeLevel =
+    category === 'knife' || category === 'grenade'
+      ? 0
+      : Math.max(0, Math.min(3, Math.floor(profile.damageUpgrades?.[category] ?? 0)));
+  const nextUpgradeCost = upgradeCosts[upgradeLevel];
+
+  const purchaseDamageUpgrade = (weaponId: WeaponId) => {
+    const level = Math.max(0, Math.min(3, Math.floor(profile.damageUpgrades?.[weaponId] ?? 0)));
+    const cost = upgradeCosts[level];
+    if (level >= 3 || profile.coins < cost) return;
+    AudioEngine.playUiClick();
+    onUpdateProfile({
+      ...profile,
+      coins: profile.coins - cost,
+      damageUpgrades: { ...profile.damageUpgrades, [weaponId]: level + 1 },
     });
   };
 
@@ -234,7 +254,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({ profile, onUpdateProfile, 
               </h2>
               <span className="text-xs text-emerald-400 flex items-center gap-1.5 font-medium">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                Cosméticos 3D · Cero Pay-to-Win
+                Cosméticos 3D · Mejoras con Strike Coins
               </span>
             </div>
           </div>
@@ -282,6 +302,18 @@ export const ShopModal: React.FC<ShopModalProps> = ({ profile, onUpdateProfile, 
             >
               <Crosshair className="w-4 h-4" />
               Mirilla Táctica
+            </button>
+            <button
+              onClick={() => {
+                AudioEngine.playUiClick();
+                if (category === 'knife' || category === 'grenade') setCategory(profile.selectedPrimary);
+                setTab('upgrades');
+              }}
+              className={`px-4 py-1.5 text-sm font-bold rounded-md transition-colors whitespace-nowrap ${
+                tab === 'upgrades' ? 'bg-amber-400 text-slate-950' : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              Mejoras de daño
             </button>
           </div>
 

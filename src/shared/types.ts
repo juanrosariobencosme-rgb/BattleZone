@@ -1,4 +1,4 @@
-export type GameMode = '2v2' | '4v4' | '6v6' | '8v8';
+export type GameMode = '2v2' | '4v4' | '6v6' | '8v8' | 'ffa';
 export type Team = 'A' | 'B';
 
 export type PrimaryWeaponId =
@@ -10,7 +10,7 @@ export type PrimaryWeaponId =
   | 'lmg'
   | 'sniper'
   | 'arctic_sniper';
-export type PistolId = 'pistol' | 'revolver' | 'heavy_pistol';
+export type PistolId = 'pistol' | 'revolver' | 'heavy_pistol' | 'pulse_pistol' | 'rail_pistol';
 export type KnifeId = 'knife';
 export type WeaponId = PrimaryWeaponId | PistolId | KnifeId;
 export type LoadoutSlot = 1 | 2 | 3;
@@ -23,14 +23,16 @@ export type HelmetStyle = 'tactical' | 'beanie' | 'cap' | 'visor' | 'hood' | 'ju
 export type VisorStyle = 'none' | 'sunglasses' | 'cyan' | 'nvg' | 'cyber' | 'tactical';
 export type ArmorStyle = 'recon' | 'specops' | 'exo';
 export type BackpackStyle = 'assault' | 'thruster' | 'blades' | 'none';
-export type OutfitStyle = 'desert' | 'swat' | 'mercenary' | 'cyber';
+export type OutfitStyle = 'desert' | 'swat' | 'mercenary' | 'cyber' | 'arctic' | 'void';
 export type MeleeStyle =
   | 'tactical'
   | 'pixel_sword'
   | 'ruby_axe'
   | 'amethyst_sword'
   | 'sapphire_hammer'
-  | 'jade_dagger';
+  | 'jade_dagger'
+  | 'plasma_katana'
+  | 'void_sickle';
 
 export interface OperatorAppearance {
   outfit?: OutfitStyle;
@@ -42,6 +44,8 @@ export interface OperatorAppearance {
   scarfColor?: string;
   armorColor: string;
   glowColor: string;
+  armorPattern?: 'solid' | 'camo' | 'stripes' | 'hex';
+  operatorMark?: 'none' | 'wolf' | 'phoenix' | 'viper';
 }
 
 export type MapId =
@@ -146,6 +150,7 @@ export interface PlayerProfile {
   voiceMode: 'ptt' | 'open' | 'muted';
   sensitivity: number;
   masterMuted: boolean;
+  damageUpgrades?: Partial<Record<WeaponId, number>>;
 }
 
 export interface RoomSummary {
@@ -162,7 +167,14 @@ export interface RoomSummary {
   scoreB: number;
   scoreLimit: number;
   timeRemainingSec: number;
-  phase: 'playing' | 'voting';
+  phase: 'waiting' | 'playing' | 'voting';
+}
+
+export interface LeaderboardEntry {
+  id: string;
+  name: string;
+  kills: number;
+  damage: number;
 }
 
 export interface PlayerSnapshot {
@@ -182,9 +194,11 @@ export interface PlayerSnapshot {
   hp: number;
   maxHp: number;
   alive: boolean;
+  spawnProtectionRemainingMs?: number;
   weaponId: WeaponId;
   skinId: SkinId;
   appearance?: OperatorAppearance;
+  damageUpgradeLevel?: number;
   kills: number;
   deaths: number;
   speaking?: boolean;
@@ -230,7 +244,7 @@ export interface ChatMessage {
   id: string;
   senderName: string;
   senderTeam: Team | 'SYSTEM';
-  channel: 'global' | 'team';
+  channel: 'global' | 'room';
   text: string;
   timestamp: number;
 }
@@ -245,9 +259,10 @@ export interface MapVoteOption {
 export interface RoomStatePayload {
   roomId: string;
   roomName: string;
+  ownerPlayerId?: string;
   mode: GameMode;
   mapId: MapId;
-  phase: 'playing' | 'voting';
+  phase: 'waiting' | 'playing' | 'voting';
   scoreA: number;
   scoreB: number;
   scoreLimit: number;
@@ -258,6 +273,7 @@ export interface RoomStatePayload {
   voteOptions?: MapVoteOption[];
   voteRemainingSec?: number;
   winnerTeam?: Team | 'DRAW';
+  winnerPlayerId?: string;
   serverTime: number;
 }
 
@@ -275,6 +291,7 @@ export type ClientMessage =
       weaponId: WeaponId;
       skinId: SkinId;
       appearance?: OperatorAppearance;
+      damageUpgradeLevel?: number;
     }
   | {
       type: 'room:join';
@@ -284,6 +301,7 @@ export type ClientMessage =
       weaponId: WeaponId;
       skinId: SkinId;
       appearance?: OperatorAppearance;
+      damageUpgradeLevel?: number;
     }
   | {
       type: 'room:quick_join';
@@ -291,8 +309,11 @@ export type ClientMessage =
       weaponId: WeaponId;
       skinId: SkinId;
       appearance?: OperatorAppearance;
+      damageUpgradeLevel?: number;
     }
   | { type: 'room:leave' }
+  | { type: 'room:start' }
+  | { type: 'team:change' }
   | {
       type: 'player:state';
       x: number;
@@ -317,6 +338,7 @@ export type ClientMessage =
       headshot?: boolean;
       hitPoint?: Vec3;
       heavyMelee?: boolean;
+      thrownMelee?: boolean;
     }
   | {
       type: 'player:grenade';
@@ -329,15 +351,17 @@ export type ClientMessage =
       weaponId: WeaponId;
       skinId: SkinId;
       appearance?: OperatorAppearance;
+      damageUpgradeLevel?: number;
     }
   | { type: 'match:vote'; mapId: MapId }
-  | { type: 'chat:send'; channel: 'global' | 'team'; text: string }
+  | { type: 'chat:send'; channel: 'global' | 'room'; text: string }
   | { type: 'rtc:signal'; targetId: string; signalType: 'offer' | 'answer' | 'ice'; data: unknown }
   | { type: 'rtc:speaking'; speaking: boolean }
   | { type: 'ping'; t: number };
 
 export type ServerMessage =
   | { type: 'lobby:rooms'; rooms: RoomSummary[] }
+  | { type: 'lobby:leaderboard'; entries: LeaderboardEntry[] }
   | { type: 'room:joined'; playerId: string; team: Team; state: RoomStatePayload }
   | { type: 'room:error'; message: string }
   | { type: 'room:state'; state: RoomStatePayload }
@@ -395,7 +419,13 @@ export type ServerMessage =
     }
   | { type: 'killfeed:event'; item: KillFeedItem }
   | { type: 'chat:message'; msg: ChatMessage }
-  | { type: 'match:ended'; winnerTeam: Team | 'DRAW'; coinsEarned: number; voteOptions: MapVoteOption[] }
+  | {
+      type: 'match:ended';
+      winnerTeam: Team | 'DRAW';
+      winnerPlayerId?: string;
+      coinsEarned: number;
+      voteOptions: MapVoteOption[];
+    }
   | { type: 'match:map_changed'; mapId: MapId; state: RoomStatePayload }
   | { type: 'rtc:signal'; fromId: string; signalType: 'offer' | 'answer' | 'ice'; data: unknown }
   | { type: 'rtc:speaking'; playerId: string; speaking: boolean }

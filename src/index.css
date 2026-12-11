@@ -13,6 +13,10 @@
     background-color: #070b14;
     color: #f1f5f9;
   }
+
+  canvas {
+    touch-action: none;
+  }
 }
 
 .font-display {

@@ -647,7 +647,7 @@ export function createBlenderWeaponMesh(
     add(makeBeveledBox(0.038, 0.03, 0.024, 0.004), darkMat, 0, 0.078, 0.02);
     add(makeBeveledBox(0.038, 0.03, 0.024, 0.004), darkMat, 0, 0.078, -0.09);
     add(new THREE.CircleGeometry(0.033, 16), glassMat, 0, 0.11, -0.252);
-  } else if (id === 'pistol') {
+  } else if (id === 'pistol' || id === 'pulse_pistol' || id === 'rail_pistol') {
     // Sculpted Sci-Fi Tactical Sidearm (matching 1_411056e8 row 1-2)
     const frame = makeExtrudedSilhouette(
       [
@@ -837,6 +837,54 @@ export function createMeleeWeaponMesh(
     bumpMap: mats?.gripBump,
     bumpScale: 0.007,
   });
+
+  if (style === 'plasma_katana') {
+    const bladeMat = new THREE.MeshPhysicalMaterial({
+      color: 0x67e8f9,
+      emissive: 0x0891b2,
+      emissiveIntensity: 1.7,
+      metalness: 0.25,
+      roughness: 0.12,
+      clearcoat: 1,
+    });
+    const blade = new THREE.Mesh(makeExtrudedSilhouette(
+      [[-0.018, -0.15], [0.018, -0.15], [0.026, 0.23], [0, 0.31], [-0.026, 0.23]],
+      0.016,
+      0.004
+    ), bladeMat);
+    blade.position.set(0, 0.04, -0.06);
+    const guard = new THREE.Mesh(makeBeveledBox(0.11, 0.018, 0.035, 0.004), darkMat);
+    guard.position.set(0, -0.08, -0.06);
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.025, 0.18, 12), gripMat);
+    grip.position.set(0, -0.17, -0.06);
+    grip.rotation.x = -0.16;
+    grp.add(blade, guard, grip);
+    return grp;
+  }
+
+  if (style === 'void_sickle') {
+    const voidMat = new THREE.MeshPhysicalMaterial({
+      color: 0xa855f7,
+      emissive: 0x6d28d9,
+      emissiveIntensity: 1.45,
+      metalness: 0.62,
+      roughness: 0.18,
+      clearcoat: 0.85,
+    });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.38, 12), gripMat);
+    shaft.position.set(0, -0.02, -0.06);
+    shaft.rotation.x = -0.18;
+    const blade = new THREE.Mesh(makeExtrudedSilhouette(
+      [[-0.02, 0.04], [0.09, 0.1], [0.16, 0.2], [0.11, 0.26], [0.02, 0.18]],
+      0.022,
+      0.005
+    ), voidMat);
+    blade.position.set(0, 0.13, -0.08);
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.035, 0), voidMat);
+    core.position.set(0.02, 0.16, -0.11);
+    grp.add(shaft, blade, core);
+    return grp;
+  }
 
   if (style === 'pixel_sword') {
     // Faithful Minecraft-style Pixel Diamond Sword (matching 45d22947)

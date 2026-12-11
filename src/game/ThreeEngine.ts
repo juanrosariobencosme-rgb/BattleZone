@@ -88,6 +88,7 @@ export interface EngineCallbacks {
     headshot?: boolean;
     hitPoint?: Vec3;
     heavyMelee?: boolean;
+    thrownMelee?: boolean;
   }) => void;
   onGrenadeSend: (payload: {
     grenadeId: GrenadeId;
@@ -284,6 +285,8 @@ export class ThreeEngine {
     pistol: WEAPONS.pistol.magSize,
     revolver: WEAPONS.revolver.magSize,
     heavy_pistol: WEAPONS.heavy_pistol.magSize,
+    pulse_pistol: WEAPONS.pulse_pistol.magSize,
+    rail_pistol: WEAPONS.rail_pistol.magSize,
     knife: 1,
   };
   private reloading = false;
@@ -301,6 +304,7 @@ export class ThreeEngine {
   private drawTimer = 0;
   private meleeSwingTimer = 0;
   private meleeHeavySwing = false;
+  private meleeHoldStartedAt = 0;
   private inspectTimer = 0;
   private cameraShake = 0;
   private adsBlend = 0;
@@ -312,6 +316,13 @@ export class ThreeEngine {
   private mouseDownLeft = false;
   private mouseDownRight = false;
   private pointerLocked = false;
+  private touchMoveX = 0;
+  private touchMoveZ = 0;
+  private touchFire = false;
+  private touchAds = false;
+  private touchAimPointerId: number | null = null;
+  private touchAimLastX = 0;
+  private touchAimLastY = 0;
   private uiModalOpen = false;
 
   // Networking & VFX
@@ -347,6 +358,9 @@ export class ThreeEngine {
   private onPointerLockChangeBound: () => void;
   private onBlurBound: () => void;
   private onContextMenuBound: (e: MouseEvent) => void;
+  private onTouchStartBound: (e: TouchEvent) => void;
+  private onTouchMoveBound: (e: TouchEvent) => void;
+  private onTouchEndBound: (e: TouchEvent) => void;
 
   constructor(container: HTMLElement, callbacks: EngineCallbacks) {
     this.container = container;
@@ -409,10 +423,10 @@ export class ThreeEngine {
     this.scene.add(this.camera);
 
     // 3-Point Esports Lighting Rig
-    this.hemiLight = new THREE.HemisphereLight(0xbfe3ff, 0x2a3342, 0.95);
+    this.hemiLight = new THREE.HemisphereLight(0xbfe3ff, 0x2a3342, 0.78);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff4d6, 1.85);
+    this.sunLight = new THREE.DirectionalLight(0xfff4d6, 1.45);
     this.sunLight.position.set(45, 68, 36);
     this.sunLight.castShadow = !this.lowPerformanceMode;
     const shadowMapSize = this.lowPerformanceMode ? 512 : 768;
@@ -428,7 +442,7 @@ export class ThreeEngine {
     this.sunLight.shadow.normalBias = 0.02;
     this.scene.add(this.sunLight);
 
-    this.rimLight = new THREE.DirectionalLight(0x38bdf8, 0.78);
+    this.rimLight = new THREE.DirectionalLight(0x38bdf8, 0.58);
     this.rimLight.position.set(-42, 28, -36);
     this.scene.add(this.rimLight);
 
@@ -474,6 +488,9 @@ export class ThreeEngine {
     this.onPointerLockChangeBound = this.handlePointerLockChange.bind(this);
     this.onBlurBound = this.handleWindowBlur.bind(this);
     this.onContextMenuBound = (e: MouseEvent) => e.preventDefault();
+    this.onTouchStartBound = (e: TouchEvent) => this.handleTouchStart(e);
+    this.onTouchMoveBound = (e: TouchEvent) => this.handleTouchMove(e);
+    this.onTouchEndBound = (e: TouchEvent) => this.handleTouchEnd(e);
 
     window.addEventListener('resize', this.onResizeBound);
     window.addEventListener('keydown', this.onKeyDownBound);
@@ -485,6 +502,9 @@ export class ThreeEngine {
     document.addEventListener('pointerlockchange', this.onPointerLockChangeBound);
     this.renderer.domElement.addEventListener('mousedown', this.onMouseDownBound);
     this.renderer.domElement.addEventListener('contextmenu', this.onContextMenuBound);
+    this.renderer.domElement.addEventListener('touchstart', this.onTouchStartBound, { passive: false });
+    this.renderer.domElement.addEventListener('touchmove', this.onTouchMoveBound, { passive: false });
+    this.renderer.domElement.addEventListener('touchend', this.onTouchEndBound);
 
     this.clock.start();
     this.tick();
@@ -500,6 +520,29 @@ export class ThreeEngine {
       this.clearGrenades();
       this.rebuildShowcase();
     }
+  }
+
+  public setTouchMovement(x: number, z: number) {
+    this.touchMoveX = THREE.MathUtils.clamp(x, -1, 1);
+    this.touchMoveZ = THREE.MathUtils.clamp(z, -1, 1);
+  }
+
+  public setTouchFire(held: boolean) {
+    this.touchFire = held;
+    if (held && !WEAPONS[this.currentWeapon].auto) this.tryShoot(false);
+  }
+
+  public setTouchAds(held: boolean) {
+    this.touchAds = held;
+  }
+
+  public setTouchJump() {
+    if (this.localAlive && !this.uiModalOpen) this.jumpBufferTimer = 0.14;
+  }
+
+  public setTouchCrouch(held: boolean) {
+    if (held) this.keys.add('ControlLeft');
+    else this.keys.delete('ControlLeft');
   }
 
   public setShowcaseFocus(focus: 'lobby' | 'customizer') {
@@ -531,6 +574,10 @@ export class ThreeEngine {
       this.keys.clear();
       this.mouseDownLeft = false;
       this.mouseDownRight = false;
+      this.touchFire = false;
+      this.touchAds = false;
+      this.touchMoveX = 0;
+      this.touchMoveZ = 0;
       this.exitPointerLock();
     }
   }
@@ -622,6 +669,7 @@ export class ThreeEngine {
         });
       }
       const nextKnife = createMeleeWeaponMesh(nextMelee, this.weaponMatsCache);
+      nextKnife.scale.setScalar(1.35);
       nextKnife.visible = this.currentWeapon === 'knife';
       this.weaponModels.set('knife', nextKnife);
       this.viewModelRoot.add(nextKnife);
@@ -639,6 +687,8 @@ export class ThreeEngine {
       weaponId === 'pistol' ||
       weaponId === 'revolver' ||
       weaponId === 'heavy_pistol' ||
+      weaponId === 'pulse_pistol' ||
+      weaponId === 'rail_pistol' ||
       weaponId === 'knife';
     this.leftArmGroup.visible = weaponId !== 'knife';
     if (isOneHanded) {
@@ -1030,7 +1080,7 @@ export class ThreeEngine {
     this.hemiLight.color.setHex(theme.ambientSky);
     this.hemiLight.groundColor.setHex(theme.ambientGround);
     this.sunLight.color.setHex(theme.sunColor);
-    this.sunLight.intensity = theme.sunIntensity;
+    this.sunLight.intensity = Math.min(1.45, theme.sunIntensity);
 
     const skyTex = createSkyTexture(theme);
     this.proceduralTextures.push(skyTex);
@@ -2200,7 +2250,7 @@ export class ThreeEngine {
   private handleKeyDown(e: KeyboardEvent) {
     if (this.mode !== 'playing') return;
 
-    if (e.code === 'Enter') {
+    if (e.code === 'Enter' || e.code === 'KeyT') {
       if (!this.uiModalOpen) {
         e.preventDefault();
         this.callbacks.onToggleChat?.();
@@ -2267,6 +2317,36 @@ export class ThreeEngine {
     this.swayY = THREE.MathUtils.clamp(this.swayY + e.movementY * swayMult, -0.022, 0.022);
   }
 
+  private handleTouchStart(e: TouchEvent) {
+    if (this.mode !== 'playing' || this.uiModalOpen) return;
+    const touch = Array.from(e.touches).find((item) => item.target === this.renderer.domElement);
+    if (!touch) return;
+    e.preventDefault();
+    this.touchAimPointerId = touch.identifier;
+    this.touchAimLastX = touch.clientX;
+    this.touchAimLastY = touch.clientY;
+  }
+
+  private handleTouchMove(e: TouchEvent) {
+    if (this.touchAimPointerId === null || !this.localAlive) return;
+    const touch = Array.from(e.touches).find((item) => item.identifier === this.touchAimPointerId);
+    if (!touch) return;
+    e.preventDefault();
+    const dx = touch.clientX - this.touchAimLastX;
+    const dy = touch.clientY - this.touchAimLastY;
+    this.touchAimLastX = touch.clientX;
+    this.touchAimLastY = touch.clientY;
+    this.yaw -= dx * 0.004;
+    this.pitch = THREE.MathUtils.clamp(this.pitch - dy * 0.004, -1.48, 1.48);
+  }
+
+  private handleTouchEnd(e: TouchEvent) {
+    if (this.touchAimPointerId === null) return;
+    if (!Array.from(e.touches).some((item) => item.identifier === this.touchAimPointerId)) {
+      this.touchAimPointerId = null;
+    }
+  }
+
   private handleMouseDown(e: MouseEvent) {
     if (this.mode !== 'playing' || this.uiModalOpen) return;
     if (!this.pointerLocked) {
@@ -2275,7 +2355,11 @@ export class ThreeEngine {
     }
     if (e.button === 0) {
       this.mouseDownLeft = true;
-      this.tryShoot(false);
+      if (WEAPONS[this.currentWeapon].isMelee) {
+        this.meleeHoldStartedAt = performance.now();
+      } else {
+        this.tryShoot(false);
+      }
     } else if (e.button === 2) {
       this.mouseDownRight = true;
       if (WEAPONS[this.currentWeapon].isMelee) {
@@ -2285,7 +2369,18 @@ export class ThreeEngine {
   }
 
   private handleMouseUp(e: MouseEvent) {
-    if (e.button === 0) this.mouseDownLeft = false;
+    if (e.button === 0) {
+      this.mouseDownLeft = false;
+      if (WEAPONS[this.currentWeapon].isMelee && this.meleeHoldStartedAt > 0) {
+        const heldFor = performance.now() - this.meleeHoldStartedAt;
+        this.meleeHoldStartedAt = 0;
+        if (heldFor >= 180) {
+          this.throwMelee();
+        } else {
+          this.tryShoot(false);
+        }
+      }
+    }
     if (e.button === 2) this.mouseDownRight = false;
   }
 
@@ -2517,6 +2612,36 @@ export class ThreeEngine {
     if (this.ammoMap[this.currentWeapon] === 0) {
       this.startReload();
     }
+  }
+
+  private throwMelee() {
+    if (!this.localAlive || this.fireCooldown > 0) return;
+    this.fireCooldown = 0.72;
+    this.throwAnimTimer = 0.36;
+    this.meleeHeavySwing = true;
+    AudioEngine.playKnifeSlash(true, 1.15);
+    this.camera.getWorldPosition(_vec3A);
+    this.camera.getWorldDirection(_dir);
+    this.raycaster.set(_vec3A, _dir);
+    this.raycaster.far = 18;
+    const enemies = Array.from(this.remoteRigs.values())
+      .filter((rig) => rig.alive && rig.team !== this.localTeam)
+      .flatMap((rig) => rig.hitMeshes);
+    const hit = enemies.length > 0 ? this.raycaster.intersectObjects(enemies, false)[0] : undefined;
+    if (hit) {
+      AudioEngine.playKnifeHit();
+      this.spawnImpactSparks(hit.point, true);
+    }
+    this.callbacks.onShootSend({
+      origin: { x: _vec3A.x, y: _vec3A.y, z: _vec3A.z },
+      dir: { x: _dir.x, y: _dir.y, z: _dir.z },
+      weaponId: 'knife',
+      hitTargetId: hit?.object.userData.playerId,
+      headshot: Boolean(hit?.object.userData.isHead),
+      hitPoint: hit ? { x: hit.point.x, y: hit.point.y, z: hit.point.z } : undefined,
+      heavyMelee: true,
+      thrownMelee: true,
+    });
   }
 
   private tick = (frameTime?: number) => {
@@ -2766,10 +2891,11 @@ export class ThreeEngine {
 
     const sliding = this.slideTimer > 0 && this.localAlive;
     const crouching = !sliding && (this.keys.has('ControlLeft') || this.keys.has('KeyC'));
-    const wantAds = !weapon.isMelee && this.mouseDownRight && !this.reloading && this.localAlive;
+    const wantAds =
+      !weapon.isMelee && (this.mouseDownRight || this.touchAds) && !this.reloading && this.localAlive;
     this.adsBlend = THREE.MathUtils.damp(this.adsBlend, wantAds ? 1 : 0, 14, dt);
 
-    if (this.mouseDownLeft && weapon.auto && this.pointerLocked && !this.uiModalOpen) {
+    if ((this.mouseDownLeft || this.touchFire) && weapon.auto && (this.pointerLocked || this.touchFire) && !this.uiModalOpen) {
       this.tryShoot(false);
     }
 
@@ -2780,10 +2906,11 @@ export class ThreeEngine {
       if (this.keys.has('KeyS')) moveFwd -= 1;
       if (this.keys.has('KeyD')) moveRight += 1;
       if (this.keys.has('KeyA')) moveRight -= 1;
+      moveFwd += this.touchMoveZ;
+      moveRight += this.touchMoveX;
     }
 
     const sprinting =
-      (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')) &&
       moveFwd > 0 &&
       !crouching &&
       !sliding &&
@@ -3175,6 +3302,9 @@ export class ThreeEngine {
     document.removeEventListener('pointerlockchange', this.onPointerLockChangeBound);
     this.renderer.domElement.removeEventListener('mousedown', this.onMouseDownBound);
     this.renderer.domElement.removeEventListener('contextmenu', this.onContextMenuBound);
+    this.renderer.domElement.removeEventListener('touchstart', this.onTouchStartBound);
+    this.renderer.domElement.removeEventListener('touchmove', this.onTouchMoveBound);
+    this.renderer.domElement.removeEventListener('touchend', this.onTouchEndBound);
 
     this.clearRemoteRigs();
     this.clearGrenades();

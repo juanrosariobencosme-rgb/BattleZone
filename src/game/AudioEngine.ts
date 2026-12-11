@@ -91,7 +91,9 @@ class ProceduralAudioEngine {
 
     const isHeavySniper = weaponId === 'sniper' || weaponId === 'arctic_sniper';
     const isSuppressed = weaponId === 'arctic_sniper' || weaponId === 'smg';
-    const isHeavyHandgun = weaponId === 'revolver' || weaponId === 'heavy_pistol';
+    const isHeavyHandgun =
+      weaponId === 'revolver' || weaponId === 'heavy_pistol' || weaponId === 'rail_pistol';
+    const isEnergyPistol = weaponId === 'pulse_pistol';
     const isShotgun = weaponId === 'shotgun' || weaponId === 'auto_shotgun';
 
     // 1. Sub-bass punch
@@ -99,7 +101,11 @@ class ProceduralAudioEngine {
     const subGain = ctx.createGain();
     sub.type = isHeavySniper || isHeavyHandgun ? 'sawtooth' : 'triangle';
     const f0 =
-      weaponId === 'sniper'
+      weaponId === 'rail_pistol'
+        ? 150
+        : weaponId === 'pulse_pistol'
+          ? 760
+          : weaponId === 'sniper'
         ? 165
         : weaponId === 'arctic_sniper'
           ? 145
@@ -121,7 +127,11 @@ class ProceduralAudioEngine {
                           ? 235
                           : 185;
     const bodyDur =
-      weaponId === 'sniper'
+      weaponId === 'rail_pistol'
+        ? 0.76
+        : weaponId === 'pulse_pistol'
+          ? 0.48
+          : weaponId === 'sniper'
         ? 0.28
         : weaponId === 'arctic_sniper'
           ? 0.19
@@ -151,7 +161,10 @@ class ProceduralAudioEngine {
     crack.buffer = this.noiseBuffer;
     const hp = ctx.createBiquadFilter();
     hp.type = 'highpass';
-    hp.frequency.setValueAtTime(isSuppressed ? 3400 : weaponId === 'pistol' ? 2800 : 1800, now);
+    hp.frequency.setValueAtTime(
+      isEnergyPistol ? 5200 : isSuppressed ? 3400 : weaponId === 'pistol' ? 2800 : 1800,
+      now
+    );
     const crackGain = ctx.createGain();
     crackGain.gain.setValueAtTime((isSuppressed ? 0.24 : 0.36) * volumeScale, now);
     crackGain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);

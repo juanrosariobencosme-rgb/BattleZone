@@ -150,7 +150,9 @@ interface ServerPlayer {
   maxHp: number;
   alive: boolean;
   respawnAt: number;
+  spawnProtectionUntil: number;
   weaponId: WeaponId;
+  damageUpgradeLevel: number;
   skinId: SkinId;
   appearance: OperatorAppearance;
   kills: number;
@@ -177,6 +179,8 @@ interface ServerPlayer {
   botLastKnownEnemy?: Vec3;
   botLastSeenAt?: number;
   botLastDamagedAt?: number;
+  burnUntil: number;
+  burnTickAt: number;
 }
 
 interface ServerBarrel {
@@ -197,12 +201,13 @@ interface Room {
   mapId: MapId;
   password?: string;
   allowBots: boolean;
+  ownerPlayerId?: string;
   scoreLimit: number;
   timeLimitSec: number;
   timeRemainingSec: number;
   scoreA: number;
   scoreB: number;
-  phase: 'playing' | 'voting';
+  phase: 'waiting' | 'playing' | 'voting';
   players: Map<string, ServerPlayer>;
   grenades: GrenadeEntity[];
   barrels: Map<string, ServerBarrel>;
@@ -210,11 +215,13 @@ interface Room {
   votes: Map<string, MapId>;
   voteEndsAt: number;
   winnerTeam?: Team | 'DRAW';
+  winnerPlayerId?: string;
   lastTickAt: number;
   lastBroadcastAt: number;
 }
 
 const rooms = new Map<string, Room>();
+const globalPlayerStats = new Map<string, { name: string; kills: number; damage: number }>();
 const clientRoomMap = new Map<WebSocket, { roomId: string; playerId: string }>();
 const lobbyClients = new Set<WebSocket>();
 let idCounter = 1;
@@ -354,6 +361,8 @@ function explodeBarrel(room: Room, barrelId: string, attacker?: ServerPlayer) {
     if (d <= radius) {
       const dmg = Math.max(24, 95 * (1 - (d / radius) * 0.7));
       applyDamage(room, attacker, p, dmg, 'Barril Explosivo', false);
+      p.burnUntil = Date.now() + 4500;
+      p.burnTickAt = Date.now() + 600;
     }
   }
 
@@ -396,15 +405,27 @@ function broadcastRoom(room: Room, msg: ServerMessage, excludePlayerId?: string)
 function broadcastLobbyRooms() {
   if (lobbyClients.size === 0) return;
   const raw = JSON.stringify({ type: 'lobby:rooms', rooms: getRoomSummaries() } satisfies ServerMessage);
+  const leaderboardRaw = JSON.stringify({
+    type: 'lobby:leaderboard',
+    entries: getLeaderboard(),
+  } satisfies ServerMessage);
   for (const ws of lobbyClients) {
     if (!clientRoomMap.has(ws) && ws.readyState === WebSocket.OPEN) {
       ws.send(raw);
+      ws.send(leaderboardRaw);
     }
   }
 }
 
+function getLeaderboard(): Array<{ id: string; name: string; kills: number; damage: number }> {
+  return Array.from(globalPlayerStats.entries())
+    .map(([id, stats]) => ({ id, ...stats }))
+    .sort((a, b) => b.kills - a.kills || b.damage - a.damage)
+    .slice(0, 50);
+}
+
 function reconcileBots(room: Room) {
-  if (!room.allowBots) return;
+  if (!room.allowBots || room.mode === 'ffa') return;
 
   const maxPerTeam = MODE_MAX_PLAYERS[room.mode] / 2;
   const realA: ServerPlayer[] = [];
@@ -449,6 +470,8 @@ function reconcileBots(room: Room) {
       'pistol',
       'revolver',
       'heavy_pistol',
+      'pulse_pistol',
+      'rail_pistol',
     ];
     while (bots.length < needed) {
       const id = uid('bot');
@@ -472,7 +495,9 @@ function reconcileBots(room: Room) {
         maxHp: 100,
         alive: true,
         respawnAt: 0,
+        spawnProtectionUntil: 0,
         weaponId: primaryW,
+        damageUpgradeLevel: 0,
         skinId: 'default',
         appearance: randomBotAppearance(team),
         kills: 0,
@@ -494,6 +519,8 @@ function reconcileBots(room: Room) {
         botReloadUntil: 0,
         botLastSeenAt: 0,
         botLastDamagedAt: 0,
+        burnUntil: 0,
+        burnTickAt: 0,
       };
       room.players.set(id, bot);
       bots.push(bot);
@@ -510,6 +537,7 @@ function createRoom(opts: {
   mapId: MapId;
   password?: string;
   allowBots?: boolean;
+  waiting?: boolean;
   scoreLimit?: number;
   timeLimitMin?: number;
 }): Room {
@@ -527,7 +555,7 @@ function createRoom(opts: {
     timeRemainingSec: timeLimitSec,
     scoreA: 0,
     scoreB: 0,
-    phase: 'playing',
+    phase: opts.waiting ? 'waiting' : 'playing',
     players: new Map(),
     grenades: [],
     barrels: new Map(),
@@ -597,7 +625,9 @@ function toRoomStatePayload(room: Room): RoomStatePayload {
       hp: Math.max(0, Math.round(p.hp)),
       maxHp: p.maxHp,
       alive: p.alive,
+      spawnProtectionRemainingMs: Math.max(0, p.spawnProtectionUntil - Date.now()),
       weaponId: p.weaponId,
+      damageUpgradeLevel: p.damageUpgradeLevel,
       skinId: p.skinId,
       appearance: p.appearance,
       kills: p.kills,
@@ -626,6 +656,7 @@ function toRoomStatePayload(room: Room): RoomStatePayload {
   return {
     roomId: room.id,
     roomName: room.name,
+    ownerPlayerId: room.ownerPlayerId,
     mode: room.mode,
     mapId: room.mapId,
     phase: room.phase,
@@ -639,6 +670,7 @@ function toRoomStatePayload(room: Room): RoomStatePayload {
     voteOptions: room.phase === 'voting' ? voteOptions : undefined,
     voteRemainingSec: room.phase === 'voting' ? Math.max(0, Math.ceil((room.voteEndsAt - Date.now()) / 1000)) : undefined,
     winnerTeam: room.winnerTeam,
+    winnerPlayerId: room.winnerPlayerId,
     serverTime: Date.now(),
   };
 }
@@ -651,11 +683,21 @@ function applyDamage(
   weaponLabel: string,
   headshot: boolean
 ) {
-  if (!victim.alive || room.phase !== 'playing') return;
+  if (!victim.alive || room.phase !== 'playing' || Date.now() < victim.spawnProtectionUntil) return;
   victim.hp -= damage;
+  if (attacker && !attacker.isBot) {
+    const stats = globalPlayerStats.get(attacker.id) ?? {
+      name: attacker.name,
+      kills: 0,
+      damage: 0,
+    };
+    stats.name = attacker.name;
+    stats.damage += Math.round(damage);
+    globalPlayerStats.set(attacker.id, stats);
+  }
   if (victim.isBot) {
     victim.botLastDamagedAt = Date.now();
-    if (attacker && attacker.team !== victim.team && attacker.alive) {
+    if (attacker && isEnemy(room, attacker, victim) && attacker.alive) {
       victim.botLastKnownEnemy = { x: attacker.x, y: attacker.y, z: attacker.z };
       victim.botLastSeenAt = Date.now();
     }
@@ -676,10 +718,16 @@ function applyDamage(
     victim.alive = false;
     victim.deaths += 1;
     victim.respawnAt = Date.now() + 2600;
-    if (attacker && attacker.id !== victim.id && attacker.team !== victim.team) {
+    if (attacker && attacker.id !== victim.id && isEnemy(room, attacker, victim)) {
       attacker.kills += 1;
-      if (attacker.team === 'A') room.scoreA += 1;
-      else room.scoreB += 1;
+      if (!attacker.isBot) {
+        const stats = globalPlayerStats.get(attacker.id);
+        if (stats) stats.kills += 1;
+      }
+      if (room.mode !== 'ffa') {
+        if (attacker.team === 'A') room.scoreA += 1;
+        else room.scoreB += 1;
+      }
     }
 
     broadcastRoom(room, {
@@ -697,7 +745,7 @@ function applyDamage(
     });
   }
 
-  if (attacker && !attacker.isBot && attacker.team !== victim.team) {
+  if (attacker && !attacker.isBot && isEnemy(room, attacker, victim)) {
     const coinsEarned = killed ? (headshot ? 25 : 15) : 0;
     sendTo(attacker.ws, {
       type: 'player:hit_confirm',
@@ -710,9 +758,16 @@ function applyDamage(
   }
 
   // Check score limit win condition
-  if (room.scoreA >= room.scoreLimit || room.scoreB >= room.scoreLimit) {
+  if (
+    (room.mode === 'ffa' && attacker?.kills !== undefined && attacker.kills >= room.scoreLimit) ||
+    (room.mode !== 'ffa' && (room.scoreA >= room.scoreLimit || room.scoreB >= room.scoreLimit))
+  ) {
     endMatch(room);
   }
+}
+
+function isEnemy(room: Room, first: ServerPlayer, second: ServerPlayer): boolean {
+  return first.id !== second.id && (room.mode === 'ffa' || first.team !== second.team);
 }
 
 function endMatch(room: Room) {
@@ -720,7 +775,16 @@ function endMatch(room: Room) {
   room.phase = 'voting';
   room.voteEndsAt = Date.now() + 15000;
   room.votes.clear();
-  room.winnerTeam = room.scoreA > room.scoreB ? 'A' : room.scoreB > room.scoreA ? 'B' : 'DRAW';
+  room.winnerPlayerId = undefined;
+  if (room.mode === 'ffa') {
+    const players = Array.from(room.players.values()).filter((p) => !p.isBot);
+    const topKills = Math.max(0, ...players.map((p) => p.kills));
+    const leaders = players.filter((p) => p.kills === topKills);
+    room.winnerPlayerId = leaders.length === 1 ? leaders[0].id : undefined;
+    room.winnerTeam = room.winnerPlayerId ? leaders[0].team : 'DRAW';
+  } else {
+    room.winnerTeam = room.scoreA > room.scoreB ? 'A' : room.scoreB > room.scoreA ? 'B' : 'DRAW';
+  }
 
   // Pick 3 random distinct maps
   const shuffled = [...MAP_LIST].sort(() => Math.random() - 0.5);
@@ -733,11 +797,12 @@ function endMatch(room: Room) {
 
   for (const p of room.players.values()) {
     if (!p.isBot) {
-      const won = room.winnerTeam === p.team;
+      const won = room.mode === 'ffa' ? room.winnerPlayerId === p.id : room.winnerTeam === p.team;
       const coinsEarned = 40 + (won ? 35 : 0);
       sendTo(p.ws, {
         type: 'match:ended',
         winnerTeam: room.winnerTeam,
+        winnerPlayerId: room.winnerPlayerId,
         coinsEarned,
         voteOptions: room.voteOptions,
       });
@@ -768,6 +833,7 @@ function startNextMap(room: Room) {
   room.timeRemainingSec = room.timeLimitSec;
   room.grenades = [];
   room.winnerTeam = undefined;
+  room.winnerPlayerId = undefined;
   room.voteOptions = [];
   room.votes.clear();
   initRoomBarrels(room);
@@ -781,6 +847,7 @@ function startNextMap(room: Room) {
     p.z = sp.z;
     p.hp = p.maxHp;
     p.alive = true;
+    p.spawnProtectionUntil = p.isBot ? 0 : Date.now() + 15000;
     p.kills = 0;
     p.deaths = 0;
     p.botTargetWp = undefined;
@@ -839,7 +906,7 @@ function stepBots(room: Room, dt: number, now: number) {
     let hasLOS = false;
 
     for (const other of allPlayers) {
-      if (other.team === bot.team || !other.alive) continue;
+      if (!other.alive || !isEnemy(room, bot, other)) continue;
       const dx = other.x - bot.x;
       const dy = (other.y + 1.45) - (bot.y + 1.5);
       const dz = other.z - bot.z;
@@ -1296,7 +1363,7 @@ function stepGrenades(room: Room, dt: number, now: number) {
           const blastRadius = g.isMini ? def.radius * 0.7 : def.radius;
           for (const p of room.players.values()) {
             if (!p.alive) continue;
-            if (p.id !== g.ownerId && p.team === g.team) continue;
+            if (p.id !== g.ownerId && attacker && !isEnemy(room, attacker, p)) continue;
             const d = Math.hypot(p.x - g.x, p.y + 0.8 - g.y, p.z - g.z);
             if (d <= blastRadius) {
               const falloff = 1 - (d / blastRadius) * 0.72;
@@ -1327,7 +1394,7 @@ function stepGrenades(room: Room, dt: number, now: number) {
         } else if (g.type === 'flash') {
           for (const p of room.players.values()) {
             if (!p.alive) continue;
-            if (p.id !== g.ownerId && p.team === g.team) continue;
+            if (p.id !== g.ownerId && attacker && !isEnemy(room, attacker, p)) continue;
             const d = Math.hypot(p.x - g.x, p.y + 0.8 - g.y, p.z - g.z);
             if (d <= def.radius) {
               applyDamage(room, attacker, p, def.damage, def.shortName, false);
@@ -1340,7 +1407,7 @@ function stepGrenades(room: Room, dt: number, now: number) {
         } else if (g.type === 'plasma') {
           for (const p of room.players.values()) {
             if (!p.alive) continue;
-            if (p.id !== g.ownerId && p.team === g.team) continue;
+            if (p.id !== g.ownerId && attacker && !isEnemy(room, attacker, p)) continue;
             const d = Math.hypot(p.x - g.x, p.y + 0.8 - g.y, p.z - g.z);
             if (d <= def.radius) {
               const falloff = 1 - (d / def.radius) * 0.55;
@@ -1360,7 +1427,7 @@ function stepGrenades(room: Room, dt: number, now: number) {
         const attacker = room.players.get(g.ownerId);
         for (const p of room.players.values()) {
           if (!p.alive) continue;
-          if (p.id !== g.ownerId && p.team === g.team) continue;
+          if (p.id !== g.ownerId && attacker && !isEnemy(room, attacker, p)) continue;
           const d = Math.hypot(p.x - g.x, p.z - g.z);
           if (d <= def.radius && Math.abs(p.y - g.y) < 2.2) {
             if (now - (p.botBurnTickAt || 0) >= 450) {
@@ -1374,7 +1441,7 @@ function stepGrenades(room: Room, dt: number, now: number) {
         const attacker = room.players.get(g.ownerId);
         for (const p of room.players.values()) {
           if (!p.alive) continue;
-          if (p.id !== g.ownerId && p.team === g.team) continue;
+          if (p.id !== g.ownerId && attacker && !isEnemy(room, attacker, p)) continue;
           const d = Math.hypot(p.x - g.x, p.z - g.z);
           if (d <= def.radius && Math.abs(p.y - g.y) < 2.6) {
             if (now - (p.botEmpTickAt || 0) >= 650) {
@@ -1423,6 +1490,10 @@ setInterval(() => {
 
         // Respawn dead players/bots
         for (const p of room.players.values()) {
+          if (p.alive && p.burnUntil > now && now >= p.burnTickAt) {
+            p.burnTickAt = now + 700;
+            applyDamage(room, undefined, p, 8, 'Quemadura', false);
+          }
           if (!p.alive && now >= p.respawnAt) {
             const sp = getSpawnPoint(room.mapId, p.team, Math.floor(Math.random() * 5));
             p.x = sp.x;
@@ -1475,6 +1546,7 @@ async function startServer() {
   wss.on('connection', (ws) => {
     lobbyClients.add(ws);
     sendTo(ws, { type: 'lobby:rooms', rooms: getRoomSummaries() });
+    sendTo(ws, { type: 'lobby:leaderboard', entries: getLeaderboard() });
 
     const leaveCurrentRoom = () => {
       const ref = clientRoomMap.get(ws);
@@ -1487,6 +1559,9 @@ async function startServer() {
       }
       const departing = room.players.get(ref.playerId);
       room.players.delete(ref.playerId);
+      if (room.ownerPlayerId === ref.playerId) {
+        room.ownerPlayerId = Array.from(room.players.values()).find((p) => !p.isBot)?.id;
+      }
       reconcileBots(room);
 
       if (departing) {
@@ -1496,7 +1571,7 @@ async function startServer() {
             id: uid('sys'),
             senderName: 'Sistema',
             senderTeam: 'SYSTEM',
-            channel: 'global',
+            channel: 'room',
             text: `${departing.name} salió de la partida.`,
             timestamp: Date.now(),
           },
@@ -1518,7 +1593,8 @@ async function startServer() {
       weaponId: WeaponId,
       skinId: SkinId,
       password?: string,
-      appearance?: OperatorAppearance
+      appearance?: OperatorAppearance,
+      damageUpgradeLevel = 0
     ) => {
       if (room.password && room.password !== (password || '').trim()) {
         sendTo(ws, { type: 'room:error', message: 'Contraseña incorrecta para esta sala.' });
@@ -1536,13 +1612,20 @@ async function startServer() {
           else realB++;
         }
       }
-      const maxPerTeam = MODE_MAX_PLAYERS[room.mode] / 2;
-      if (realA >= maxPerTeam && realB >= maxPerTeam) {
+      const maxPlayers = MODE_MAX_PLAYERS[room.mode];
+      const realPlayers = realA + realB;
+      const maxPerTeam = maxPlayers / 2;
+      if (
+        room.mode === 'ffa'
+          ? realPlayers >= maxPlayers
+          : realA >= maxPerTeam && realB >= maxPerTeam
+      ) {
         sendTo(ws, { type: 'room:error', message: 'La sala está llena de jugadores reales.' });
         return;
       }
 
-      const team: Team = realA <= realB ? 'A' : 'B';
+      const team: Team =
+        room.mode === 'ffa' ? (realPlayers % 2 === 0 ? 'A' : 'B') : realA <= realB ? 'A' : 'B';
       const playerId = uid('p');
       const sp = getSpawnPoint(room.mapId, team, realA + realB);
 
@@ -1565,7 +1648,9 @@ async function startServer() {
         maxHp: 100,
         alive: true,
         respawnAt: 0,
+        spawnProtectionUntil: Date.now() + 15000,
         weaponId,
+        damageUpgradeLevel: Math.max(0, Math.min(3, Math.floor(damageUpgradeLevel))),
         skinId,
         appearance: appearance ?? randomBotAppearance(team),
         kills: 0,
@@ -1573,9 +1658,12 @@ async function startServer() {
         lastShotAt: 0,
         lastGrenadeAt: 0,
         speaking: false,
+        burnUntil: 0,
+        burnTickAt: 0,
       };
 
       room.players.set(playerId, player);
+      room.ownerPlayerId = room.ownerPlayerId || playerId;
       reconcileBots(room); // Bot yields slot automatically!
       clientRoomMap.set(ws, { roomId: room.id, playerId });
 
@@ -1596,7 +1684,7 @@ async function startServer() {
             id: uid('sys'),
             senderName: 'Sistema',
             senderTeam: 'SYSTEM',
-            channel: 'global',
+            channel: 'room',
             text: `${player.name} se unió al Equipo ${team === 'A' ? 'Alpha' : 'Omega'}.`,
             timestamp: Date.now(),
           },
@@ -1620,10 +1708,15 @@ async function startServer() {
 
       if (msg.type === 'lobby:list') {
         sendTo(ws, { type: 'lobby:rooms', rooms: getRoomSummaries() });
+        sendTo(ws, { type: 'lobby:leaderboard', entries: getLeaderboard() });
         return;
       }
 
       if (msg.type === 'room:create') {
+        if (!MODE_MAX_PLAYERS[msg.mode] || !MAP_LIST.some((map) => map.id === msg.mapId)) {
+          sendTo(ws, { type: 'room:error', message: 'El modo o mapa seleccionado no es válido.' });
+          return;
+        }
         const room = createRoom({
           name: msg.name,
           mode: msg.mode,
@@ -1631,8 +1724,9 @@ async function startServer() {
           password: msg.password,
           scoreLimit: msg.scoreLimit,
           timeLimitMin: msg.timeLimitMin,
+          waiting: true,
         });
-        joinRoom(room, msg.nickname, msg.weaponId, msg.skinId, msg.password, msg.appearance);
+        joinRoom(room, msg.nickname, msg.weaponId, msg.skinId, msg.password, msg.appearance, msg.damageUpgradeLevel);
         return;
       }
 
@@ -1642,7 +1736,7 @@ async function startServer() {
           sendTo(ws, { type: 'room:error', message: 'La sala ya no existe.' });
           return;
         }
-        joinRoom(room, msg.nickname, msg.weaponId, msg.skinId, msg.password, msg.appearance);
+        joinRoom(room, msg.nickname, msg.weaponId, msg.skinId, msg.password, msg.appearance, msg.damageUpgradeLevel);
         return;
       }
 
@@ -1665,7 +1759,7 @@ async function startServer() {
             allowBots: true,
           });
         }
-        joinRoom(bestRoom, msg.nickname, msg.weaponId, msg.skinId, undefined, msg.appearance);
+        joinRoom(bestRoom, msg.nickname, msg.weaponId, msg.skinId, undefined, msg.appearance, msg.damageUpgradeLevel);
         return;
       }
 
@@ -1680,6 +1774,53 @@ async function startServer() {
       const room = rooms.get(ref.roomId);
       const player = room?.players.get(ref.playerId);
       if (!room || !player) return;
+
+      if (msg.type === 'room:start') {
+        if (room.phase !== 'waiting' || room.ownerPlayerId !== player.id) return;
+        room.phase = 'playing';
+        room.timeRemainingSec = room.timeLimitSec;
+        room.lastTickAt = Date.now();
+          for (const participant of room.players.values()) {
+            participant.spawnProtectionUntil = participant.isBot ? 0 : Date.now() + 15000;
+          }
+        reconcileBots(room);
+        broadcastRoom(room, { type: 'room:state', state: toRoomStatePayload(room) });
+        broadcastLobbyRooms();
+        return;
+      }
+
+      if (msg.type === 'team:change') {
+        if (room.mode === 'ffa' || room.phase !== 'waiting') return;
+        const nextTeam: Team = player.team === 'A' ? 'B' : 'A';
+        const teamCount = Array.from(room.players.values()).filter(
+          (p) => !p.isBot && p.team === nextTeam
+        ).length;
+        if (teamCount >= MODE_MAX_PLAYERS[room.mode] / 2) {
+          sendTo(player.ws, {
+            type: 'chat:message',
+            msg: {
+              id: uid('sys'),
+              senderName: 'Sistema',
+              senderTeam: 'SYSTEM',
+              channel: 'room',
+              text: 'Ese equipo ya está completo.',
+              timestamp: Date.now(),
+            },
+          });
+          return;
+        }
+        player.team = nextTeam;
+        const spawn = getSpawnPoint(room.mapId, nextTeam);
+        player.x = spawn.x;
+        player.y = spawn.y;
+        player.z = spawn.z;
+        player.hp = player.maxHp;
+        player.alive = true;
+        player.spawnProtectionUntil = Date.now() + 15000;
+        if (room.allowBots) reconcileBots(room);
+        broadcastRoom(room, { type: 'room:state', state: toRoomStatePayload(room) });
+        return;
+      }
 
       if (msg.type === 'player:state') {
         if (!player.alive) return;
@@ -1710,6 +1851,9 @@ async function startServer() {
       if (msg.type === 'player:loadout') {
         if (WEAPONS[msg.weaponId]) player.weaponId = msg.weaponId;
         player.skinId = msg.skinId;
+        if (Number.isInteger(msg.damageUpgradeLevel)) {
+          player.damageUpgradeLevel = Math.max(0, Math.min(3, msg.damageUpgradeLevel!));
+        }
         if (msg.appearance) {
           player.appearance = msg.appearance;
         }
@@ -1717,7 +1861,7 @@ async function startServer() {
       }
 
       if (msg.type === 'player:shoot') {
-        if (!player.alive || room.phase !== 'playing') return;
+        if (!player.alive || room.phase !== 'playing' || Date.now() < player.spawnProtectionUntil) return;
         const weapon = WEAPONS[msg.weaponId];
         if (!weapon) return;
         if (
@@ -1759,13 +1903,17 @@ async function startServer() {
 
         if (msg.hitTargetId) {
           const candidate = room.players.get(msg.hitTargetId);
-          if (candidate && candidate.alive && candidate.team !== player.team) {
+          if (candidate && candidate.alive && isEnemy(room, player, candidate)) {
             const distToTarget = Math.hypot(
               candidate.x - msg.origin.x,
               candidate.y + 1.1 - msg.origin.y,
               candidate.z - msg.origin.z
             );
-            const maxAllowed = weapon.isMelee ? 3.6 : Math.min(wallDist + 0.9, weapon.range + 2);
+            const maxAllowed = msg.thrownMelee
+              ? 18
+              : weapon.isMelee
+                ? 3.6
+                : Math.min(wallDist + 0.9, weapon.range + 2);
             if (distToTarget <= maxAllowed) {
               hitVictim = candidate;
               hitDist = distToTarget;
@@ -1775,15 +1923,18 @@ async function startServer() {
 
         if (hitVictim) {
           const baseDmg = weapon.isMelee
-            ? msg.heavyMelee
-              ? 95
-              : 55
+            ? msg.thrownMelee
+              ? 82
+              : msg.heavyMelee
+                ? 95
+                : 55
             : weapon.id === 'shotgun'
               ? weapon.damage * 4.5
               : weapon.id === 'auto_shotgun'
                 ? weapon.damage * 3.8
                 : weapon.damage;
-          const finalDmg = isHeadshot ? baseDmg * weapon.headshotMult : baseDmg;
+          const upgradedDamage = baseDmg + (weapon.isMelee ? 0 : player.damageUpgradeLevel * 5);
+          const finalDmg = isHeadshot ? upgradedDamage * weapon.headshotMult : upgradedDamage;
           applyDamage(room, player, hitVictim, finalDmg, weapon.shortName, isHeadshot);
         } else if (msg.hitBarrelId) {
           const barrel = room.barrels.get(msg.hitBarrelId);
@@ -1837,7 +1988,7 @@ async function startServer() {
       }
 
       if (msg.type === 'player:grenade') {
-        if (!player.alive || room.phase !== 'playing') return;
+        if (!player.alive || room.phase !== 'playing' || Date.now() < player.spawnProtectionUntil) return;
         const def = GRENADES[msg.grenadeId];
         if (
           !def ||
@@ -1883,7 +2034,7 @@ async function startServer() {
 
       if (msg.type === 'chat:send') {
         const clean = msg.text.trim().slice(0, 140);
-        if (!clean) return;
+        if (!clean || (msg.channel !== 'global' && msg.channel !== 'room')) return;
         const chatMsg = {
           id: uid('c'),
           senderName: player.name,
@@ -1892,14 +2043,13 @@ async function startServer() {
           text: clean,
           timestamp: Date.now(),
         };
-        if (msg.channel === 'team') {
-          for (const p of room.players.values()) {
-            if (!p.isBot && p.team === player.team) {
-              sendTo(p.ws, { type: 'chat:message', msg: chatMsg });
-            }
-          }
-        } else {
+        if (msg.channel === 'room') {
           broadcastRoom(room, { type: 'chat:message', msg: chatMsg });
+        } else {
+          const raw = JSON.stringify({ type: 'chat:message', msg: chatMsg } satisfies ServerMessage);
+          for (const client of lobbyClients) {
+            if (client.readyState === WebSocket.OPEN) client.send(raw);
+          }
         }
         return;
       }

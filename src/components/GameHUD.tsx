@@ -50,6 +50,26 @@ export interface KillBannerInfo {
   coinsEarned: number;
 }
 
+const WeaponGlyph: React.FC<{ weaponId: string }> = ({ weaponId }) => (
+  <svg viewBox="0 0 42 24" className="h-5 w-8" aria-hidden="true">
+    {weaponId === 'knife' ? (
+      <>
+        <path d="M9 15 L31 4 L34 7 L18 17 Z" fill="currentColor" />
+        <rect x="5" y="14" width="12" height="4" rx="2" fill="#64748b" />
+      </>
+    ) : (
+      <>
+        <rect x="5" y="8" width="25" height="7" rx="2" fill="currentColor" />
+        <rect x="28" y="10" width="11" height="3" fill="#94a3b8" />
+        <path d="M12 15 L16 15 L14 22 L9 22 Z" fill="#64748b" />
+        {weaponId.includes('sniper') || weaponId.includes('rail') ? (
+          <rect x="15" y="5" width="9" height="3" rx="1" fill="#94a3b8" />
+        ) : null}
+      </>
+    )}
+  </svg>
+);
+
 interface GameHUDProps {
   profile: PlayerProfile;
   activeSlot: LoadoutSlot;
@@ -70,7 +90,7 @@ interface GameHUDProps {
   empSlowed: boolean;
   mutedPeers: Set<string>;
   onCloseChat: () => void;
-  onSendChat: (channel: 'global' | 'team', text: string) => void;
+  onSendChat: (channel: 'global' | 'room', text: string) => void;
   onSelectSlot: (slot: LoadoutSlot) => void;
   onSelectPrimary: (id: PrimaryWeaponId) => void;
   onSelectPistol: (id: PistolId) => void;
@@ -86,6 +106,13 @@ interface GameHUDProps {
   onOpenLoadout: () => void;
   onCopyInvite: () => Promise<boolean>;
   onLeaveRoom: () => void;
+  onStartRoom: () => void;
+  onChangeTeam: () => void;
+  onTouchMovement: (x: number, z: number) => void;
+  onTouchFire: (held: boolean) => void;
+  onTouchAds: (held: boolean) => void;
+  onTouchJump: () => void;
+  onTouchCrouch: (held: boolean) => void;
 }
 
 export const GameHUD: React.FC<GameHUDProps> = ({
@@ -124,12 +151,21 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   onOpenLoadout,
   onCopyInvite,
   onLeaveRoom,
+  onStartRoom,
+  onChangeTeam,
+  onTouchMovement,
+  onTouchFire,
+  onTouchAds,
+  onTouchJump,
+  onTouchCrouch,
 }) => {
-  const [chatChannel, setChatChannel] = useState<'global' | 'team'>('global');
+  const [chatChannel, setChatChannel] = useState<'global' | 'room'>('global');
   const [chatText, setChatText] = useState('');
   const [chatVisible, setChatVisible] = useState(false);
   const [myVote, setMyVote] = useState<MapId | null>(null);
   const [inviteCopied, setInviteCopied] = useState(false);
+  const isTouchDevice =
+    typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
   const chatInputRef = useRef<HTMLInputElement>(null);
 
   const handleCopyInviteClick = async () => {
@@ -180,8 +216,13 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   const showSniperScope = Boolean(activeWeapon.hasScope) && hud.ads && alive;
   const activeMelee = MELEES[profile.appearance.meleeStyle ?? 'tactical'];
 
-  const alphaPlayers = roomState.players.filter((p) => p.team === 'A').sort((a, b) => b.kills - a.kills);
-  const omegaPlayers = roomState.players.filter((p) => p.team === 'B').sort((a, b) => b.kills - a.kills);
+  const alphaPlayers = roomState.players
+    .filter((p) => roomState.mode === 'ffa' || p.team === 'A')
+    .sort((a, b) => b.kills - a.kills);
+  const omegaPlayers =
+    roomState.mode === 'ffa'
+      ? []
+      : roomState.players.filter((p) => p.team === 'B').sort((a, b) => b.kills - a.kills);
 
   const ammoPct = activeWeapon.isMelee ? 100 : Math.max(0, Math.min(100, (hud.ammo / hud.magSize) * 100));
 
@@ -212,6 +253,69 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             boxShadow: 'inset 0 0 110px 34px rgba(239, 68, 68, 0.62)',
           }}
         />
+      )}
+
+      {(localPlayer?.spawnProtectionRemainingMs ?? 0) > 0 && (
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 rounded-lg border border-cyan-300/50 bg-slate-950/85 px-3 py-1.5 text-xs font-bold text-cyan-200 shadow-lg">
+          PROTECCIÓN DE APARICIÓN · {Math.ceil((localPlayer?.spawnProtectionRemainingMs ?? 0) / 1000)}s
+        </div>
+      )}
+
+      {roomState.phase === 'waiting' && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 pointer-events-auto">
+          <div className="w-full max-w-lg rounded-2xl border border-cyan-400/40 bg-[#080d1a] p-6 text-center shadow-2xl">
+            <p className="text-xs font-bold uppercase tracking-widest text-cyan-300">Sala de espera</p>
+            <h2 className="mt-2 font-display text-2xl font-extrabold text-white">{roomState.roomName}</h2>
+            <p className="mt-2 text-sm text-slate-300">
+              {roomState.mode === 'ffa' ? 'Todos contra todos' : roomState.mode} · {mapDef.name}
+            </p>
+            <p className="mt-1 text-xs text-slate-400">
+              {roomState.players.filter((p) => !p.isBot).length} jugador(es) conectado(s)
+            </p>
+            <div className="mt-4 max-h-40 space-y-1 overflow-y-auto text-left">
+              {roomState.players
+                .filter((p) => !p.isBot)
+                .map((p) => (
+                  <div key={p.id} className="rounded bg-slate-900 px-3 py-2 text-sm text-slate-200">
+                    {p.name}
+                    {p.id === roomState.ownerPlayerId && <span className="ml-2 text-amber-300">Creador</span>}
+                    {roomState.mode !== 'ffa' && (
+                      <span className="float-right text-slate-400">Equipo {p.team === 'A' ? 'Alpha' : 'Omega'}</span>
+                    )}
+                  </div>
+                ))}
+            </div>
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              {roomState.mode !== 'ffa' && (
+                <button
+                  type="button"
+                  onClick={onChangeTeam}
+                  className="rounded-lg border border-slate-600 bg-slate-800 px-4 py-2 text-sm font-bold text-white"
+                >
+                  Cambiar de bando
+                </button>
+              )}
+              {roomState.ownerPlayerId === localPlayerId ? (
+                <button
+                  type="button"
+                  onClick={onStartRoom}
+                  className="rounded-lg bg-cyan-400 px-5 py-2 text-sm font-extrabold text-slate-950"
+                >
+                  Iniciar partida
+                </button>
+              ) : (
+                <span className="self-center text-sm text-amber-300">Esperando a que el creador inicie</span>
+              )}
+              <button
+                type="button"
+                onClick={onLeaveRoom}
+                className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-bold text-slate-300"
+              >
+                Salir de la sala
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Sniper Telescopic Scope */}
@@ -529,6 +633,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 : 'bg-[#070b14]/90 border-slate-800 text-slate-400 hover:text-white'
             }`}
           >
+            <WeaponGlyph weaponId={profile.selectedPrimary} />
             1 · {WEAPONS[profile.selectedPrimary].shortName}
           </button>
 
@@ -540,6 +645,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 : 'bg-[#070b14]/90 border-slate-800 text-slate-400 hover:text-white'
             }`}
           >
+            <WeaponGlyph weaponId={profile.selectedPistol} />
             2 · {WEAPONS[profile.selectedPistol].shortName}
           </button>
 
@@ -551,7 +657,8 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 : 'bg-[#070b14]/90 border-slate-800 text-slate-400 hover:text-white'
             }`}
           >
-            <Swords className="w-3 h-3" />3 · {activeMelee.shortName}
+            <WeaponGlyph weaponId="knife" />
+            3 · {activeMelee.shortName}
           </button>
 
           <div
@@ -564,6 +671,85 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             <Flame className="w-3 h-3" />
             4/G · {GRENADE_LIST.find((g) => g.id === profile.selectedGrenade)?.shortName}
           </div>
+
+          {isTouchDevice && alive && roomState.phase === 'playing' && (
+            <div className="fixed inset-x-0 bottom-3 z-40 flex items-end justify-between px-3 pointer-events-none">
+              <div className="grid grid-cols-3 gap-1 pointer-events-auto">
+                <span />
+                <button
+                  type="button"
+                  onPointerDown={() => onTouchMovement(0, 1)}
+                  onPointerUp={() => onTouchMovement(0, 0)}
+                  onPointerCancel={() => onTouchMovement(0, 0)}
+                  className="h-12 w-12 rounded-xl border border-cyan-300/40 bg-slate-950/80 text-xl text-white"
+                >
+                  ▲
+                </button>
+                <span />
+                <button
+                  type="button"
+                  onPointerDown={() => onTouchMovement(-1, 0)}
+                  onPointerUp={() => onTouchMovement(0, 0)}
+                  onPointerCancel={() => onTouchMovement(0, 0)}
+                  className="h-12 w-12 rounded-xl border border-cyan-300/40 bg-slate-950/80 text-xl text-white"
+                >
+                  ◀
+                </button>
+                <button
+                  type="button"
+                  onPointerDown={() => onTouchMovement(0, -1)}
+                  onPointerUp={() => onTouchMovement(0, 0)}
+                  onPointerCancel={() => onTouchMovement(0, 0)}
+                  className="h-12 w-12 rounded-xl border border-cyan-300/40 bg-slate-950/80 text-xl text-white"
+                >
+                  ▼
+                </button>
+                <button
+                  type="button"
+                  onPointerDown={() => onTouchMovement(1, 0)}
+                  onPointerUp={() => onTouchMovement(0, 0)}
+                  onPointerCancel={() => onTouchMovement(0, 0)}
+                  className="h-12 w-12 rounded-xl border border-cyan-300/40 bg-slate-950/80 text-xl text-white"
+                >
+                  ▶
+                </button>
+              </div>
+              <div className="flex items-end gap-2 pointer-events-auto">
+                <button
+                  type="button"
+                  onPointerDown={() => onTouchCrouch(true)}
+                  onPointerUp={() => onTouchCrouch(false)}
+                  className="h-11 rounded-xl border border-slate-500 bg-slate-950/85 px-3 text-xs font-bold text-white"
+                >
+                  Agachar
+                </button>
+                <button
+                  type="button"
+                  onClick={onTouchJump}
+                  className="h-11 rounded-xl border border-slate-500 bg-slate-950/85 px-3 text-xs font-bold text-white"
+                >
+                  Saltar
+                </button>
+                <button
+                  type="button"
+                  onPointerDown={() => onTouchAds(true)}
+                  onPointerUp={() => onTouchAds(false)}
+                  className="h-14 rounded-xl border border-cyan-400/50 bg-cyan-950/85 px-4 text-xs font-bold text-cyan-200"
+                >
+                  ADS
+                </button>
+                <button
+                  type="button"
+                  onPointerDown={() => onTouchFire(true)}
+                  onPointerUp={() => onTouchFire(false)}
+                  onPointerCancel={() => onTouchFire(false)}
+                  className="h-16 w-16 rounded-full border-2 border-amber-300 bg-amber-500/85 text-sm font-extrabold text-slate-950"
+                >
+                  Fuego
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="px-4 py-2.5 rounded-xl bg-[#070b14]/92 border-2 border-slate-700/80 min-w-[230px] shadow-lg">
@@ -596,7 +782,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             <div className="max-h-32 overflow-y-auto space-y-1 text-xs">
               {chatMessages.slice(-8).map((m) => (
                 <div key={m.id} className="leading-snug break-words">
-                  {m.channel === 'team' && <span className="text-cyan-400 font-semibold">[EQUIPO] </span>}
+                  {m.channel === 'room' && <span className="text-cyan-400 font-semibold">[SALA] </span>}
                   <span
                     className={
                       m.senderTeam === 'SYSTEM'
@@ -617,10 +803,10 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               <form onSubmit={handleChatSubmit} className="flex items-center gap-1.5 pt-1 border-t border-slate-800">
                 <button
                   type="button"
-                  onClick={() => setChatChannel(chatChannel === 'global' ? 'team' : 'global')}
+                  onClick={() => setChatChannel(chatChannel === 'global' ? 'room' : 'global')}
                   className="px-2 py-1 rounded bg-slate-800 text-[11px] font-semibold text-cyan-300 shrink-0"
                 >
-                  {chatChannel === 'global' ? 'Global' : 'Equipo'}
+                  {chatChannel === 'global' ? 'Global' : 'Sala'}
                 </button>
                 <input
                   ref={chatInputRef}
@@ -969,15 +1155,23 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                   {inviteCopied ? '¡Link Copiado!' : 'Invitar'}
                 </button>
                 <span className="font-mono-num text-sm font-bold text-amber-400">
-                  Alpha {roomState.scoreA} – {roomState.scoreB} Omega
+                  {roomState.mode === 'ffa'
+                    ? `Límite ${roomState.scoreLimit} bajas`
+                    : `Alpha ${roomState.scoreA} – ${roomState.scoreB} Omega`}
                 </span>
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {[
-                { label: 'Equipo Alpha', color: 'text-cyan-400', list: alphaPlayers },
-                { label: 'Equipo Omega', color: 'text-orange-400', list: omegaPlayers },
+                {
+                  label: roomState.mode === 'ffa' ? 'Clasificación individual' : 'Equipo Alpha',
+                  color: 'text-cyan-400',
+                  list: alphaPlayers,
+                },
+                ...(roomState.mode === 'ffa'
+                  ? []
+                  : [{ label: 'Equipo Omega', color: 'text-orange-400', list: omegaPlayers }]),
               ].map((col) => (
                 <div key={col.label} className="rounded-xl bg-slate-950/80 border border-slate-800 p-3">
                   <div className={`text-xs font-bold mb-2 ${col.color}`}>{col.label}</div>
@@ -1030,7 +1224,9 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               <h2 className="font-display text-2xl font-extrabold text-white mt-1">
                 {roomState.winnerTeam === 'DRAW'
                   ? 'Empate Táctico'
-                  : `Victoria para Equipo ${roomState.winnerTeam === 'A' ? 'Alpha' : 'Omega'}`}
+                  : roomState.mode === 'ffa'
+                    ? `Victoria para ${roomState.players.find((p) => p.id === roomState.winnerPlayerId)?.name ?? 'el jugador'}`
+                    : `Victoria para Equipo ${roomState.winnerTeam === 'A' ? 'Alpha' : 'Omega'}`}
               </h2>
               <p className="text-sm text-slate-300 mt-1">
                 Vota el siguiente mapa en vivo ({roomState.voteRemainingSec ?? 15}s)

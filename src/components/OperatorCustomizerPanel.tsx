@@ -80,6 +80,8 @@ const OUTFIT_OPTIONS: { id: OutfitStyle; label: string }[] = [
   { id: 'swat', label: 'SWAT Oliva' },
   { id: 'mercenary', label: 'Mercenario + Bufanda' },
   { id: 'cyber', label: 'Armadura Ciber' },
+  { id: 'arctic', label: 'Ártico Blanco' },
+  { id: 'void', label: 'Operador del Vacío' },
 ];
 
 const HELMET_OPTIONS: { id: HelmetStyle; label: string }[] = [
@@ -120,6 +122,8 @@ const MELEE_OPTIONS: { id: MeleeStyle; label: string }[] = [
   { id: 'amethyst_sword', label: 'Espada Amatista' },
   { id: 'sapphire_hammer', label: 'Martillo Zafiro' },
   { id: 'jade_dagger', label: 'Daga Jade' },
+  { id: 'plasma_katana', label: 'Katana Plasma' },
+  { id: 'void_sickle', label: 'Guadaña Vacío' },
 ];
 
 const ARMOR_COLORS = [
@@ -160,6 +164,8 @@ export const OperatorCustomizerPanel: React.FC<OperatorCustomizerPanelProps> = (
       meleeStyle: pick(MELEE_OPTIONS).id,
       armorColor: pick(ARMOR_COLORS),
       glowColor: pick(GLOW_COLORS),
+      armorPattern: pick(['solid', 'camo', 'stripes', 'hex'] as const),
+      operatorMark: pick(['none', 'wolf', 'phoenix', 'viper'] as const),
     });
   };
 
@@ -222,6 +228,42 @@ export const OperatorCustomizerPanel: React.FC<OperatorCustomizerPanelProps> = (
       <div>
         <div className="text-[11px] font-extrabold text-cyan-300 uppercase tracking-wider mb-1">
           Uniforme / Camuflaje
+        </div>
+
+        <div>
+          <div className="text-[11px] font-extrabold text-cyan-300 uppercase tracking-wider mb-1">
+            Patrón y Emblema
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {(['solid', 'camo', 'stripes', 'hex'] as const).map((pattern) => (
+              <button
+                key={pattern}
+                type="button"
+                onClick={() => onChange({ ...appearance, armorPattern: pattern })}
+                className={`rounded-lg border px-2 py-1.5 text-[11px] font-bold ${
+                  (appearance.armorPattern ?? 'solid') === pattern
+                    ? 'border-cyan-400 bg-cyan-500/20 text-white'
+                    : 'border-slate-800 bg-slate-950/85 text-slate-400'
+                }`}
+              >
+                {pattern === 'solid' ? 'Sólido' : pattern === 'camo' ? 'Camuflaje' : pattern === 'stripes' ? 'Rayas' : 'Hexagonal'}
+              </button>
+            ))}
+            {(['none', 'wolf', 'phoenix', 'viper'] as const).map((mark) => (
+              <button
+                key={mark}
+                type="button"
+                onClick={() => onChange({ ...appearance, operatorMark: mark })}
+                className={`rounded-lg border px-2 py-1.5 text-[11px] font-bold ${
+                  (appearance.operatorMark ?? 'none') === mark
+                    ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                    : 'border-slate-800 bg-slate-950/85 text-slate-400'
+                }`}
+              >
+                {mark === 'none' ? 'Sin emblema' : mark === 'wolf' ? 'Lobo' : mark === 'phoenix' ? 'Fénix' : 'Víboras'}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="grid grid-cols-2 gap-1.5">
           {OUTFIT_OPTIONS.map((opt) => (

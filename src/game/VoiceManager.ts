@@ -3,6 +3,8 @@ export type VoiceMode = 'ptt' | 'open' | 'muted';
 interface PeerEntry {
   pc: RTCPeerConnection;
   audioEl: HTMLAudioElement;
+  audioSender: RTCRtpSender;
+  pendingIceCandidates: RTCIceCandidateInit[];
 }
 
 export class VoiceManager {
@@ -38,6 +40,11 @@ export class VoiceManager {
           autoGainControl: true,
         },
       });
+      for (const { audioSender } of this.peers.values()) {
+        for (const track of this.localStream.getTracks()) {
+          await audioSender.replaceTrack(track);
+        }
+      }
       this.applyTrackMute();
       this.setupVoiceActivityDetector();
       return true;
@@ -93,6 +100,9 @@ export class VoiceManager {
       this.initMic();
     }
     this.applyTrackMute();
+    for (const { audioEl } of this.peers.values()) {
+      audioEl.play().catch(() => {});
+    }
   }
 
   public setPttHeld(held: boolean) {
@@ -147,12 +157,12 @@ export class VoiceManager {
     });
     const audioEl = document.createElement('audio');
     audioEl.autoplay = true;
+    audioEl.setAttribute('playsinline', '');
     audioEl.muted = this.mutedPeers.has(peerId);
 
-    if (this.localStream) {
-      for (const track of this.localStream.getTracks()) {
-        pc.addTrack(track, this.localStream);
-      }
+    const audioSender = pc.addTransceiver('audio', { direction: 'sendrecv' }).sender;
+    if (this.localStream?.getAudioTracks()[0]) {
+      audioSender.replaceTrack(this.localStream.getAudioTracks()[0]).catch(() => {});
     }
 
     pc.ontrack = (ev) => {
@@ -168,7 +178,7 @@ export class VoiceManager {
       }
     };
 
-    const entry: PeerEntry = { pc, audioEl };
+    const entry: PeerEntry = { pc, audioEl, audioSender, pendingIceCandidates: [] };
     this.peers.set(peerId, entry);
 
     if (initiator) {
@@ -194,6 +204,7 @@ export class VoiceManager {
     try {
       if (signalType === 'offer') {
         await pc.setRemoteDescription(new RTCSessionDescription(data as RTCSessionDescriptionInit));
+        await this.applyPendingIceCandidates(entry);
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
         if (pc.localDescription) {
@@ -201,11 +212,24 @@ export class VoiceManager {
         }
       } else if (signalType === 'answer') {
         await pc.setRemoteDescription(new RTCSessionDescription(data as RTCSessionDescriptionInit));
+        await this.applyPendingIceCandidates(entry);
       } else if (signalType === 'ice') {
-        await pc.addIceCandidate(new RTCIceCandidate(data as RTCIceCandidateInit));
+        const candidate = data as RTCIceCandidateInit;
+        if (pc.remoteDescription) {
+          await pc.addIceCandidate(new RTCIceCandidate(candidate));
+        } else {
+          entry.pendingIceCandidates.push(candidate);
+        }
       }
     } catch {
       // Ignore transient WebRTC negotiation races
+    }
+  }
+
+  private async applyPendingIceCandidates(entry: PeerEntry) {
+    const pending = entry.pendingIceCandidates.splice(0);
+    for (const candidate of pending) {
+      await entry.pc.addIceCandidate(new RTCIceCandidate(candidate));
     }
   }
 

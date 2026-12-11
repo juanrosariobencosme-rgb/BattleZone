@@ -10,6 +10,7 @@ import { loadProfile, saveProfile } from './game/PlayerStorage';
 import type {
   ChatMessage,
   ClientMessage,
+  LeaderboardEntry,
   GameMode,
   GrenadeId,
   KillFeedItem,
@@ -63,6 +64,7 @@ export default function App() {
 
   const [showShop, setShowShop] = useState(false);
   const [rooms, setRooms] = useState<RoomSummary[]>([]);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [pingMs, setPingMs] = useState(18);
   const [wsConnected, setWsConnected] = useState(false);
   const [errorText, setErrorText] = useState('');
@@ -149,6 +151,7 @@ export default function App() {
           weaponId: wId,
           skinId,
           appearance: nextProfile.appearance,
+          damageUpgradeLevel: nextProfile.damageUpgrades?.[wId] ?? 0,
         });
       }
     },
@@ -243,7 +246,13 @@ export default function App() {
     const localPlayer = roomState?.players.find((p) => p.id === localPlayerId);
     const deadInMatch = view === 'playing' && localPlayer && !localPlayer.alive;
     const anyModal =
-      chatOpen || loadoutOpen || showShop || view !== 'playing' || roomState?.phase === 'voting' || Boolean(deadInMatch);
+      chatOpen ||
+      loadoutOpen ||
+      showShop ||
+      view !== 'playing' ||
+      roomState?.phase === 'waiting' ||
+      roomState?.phase === 'voting' ||
+      Boolean(deadInMatch);
     engineRef.current?.setUiModalOpen(anyModal);
   }, [chatOpen, loadoutOpen, showShop, view, roomState, localPlayerId]);
 
@@ -302,6 +311,7 @@ export default function App() {
               weaponId: cur.selectedPrimary,
               skinId: cur.equippedSkins[cur.selectedPrimary] || 'default',
               appearance: cur.appearance,
+              damageUpgradeLevel: cur.damageUpgrades?.[cur.selectedPrimary] ?? 0,
             } satisfies ClientMessage)
           );
         }
@@ -329,6 +339,11 @@ export default function App() {
 
         if (msg.type === 'lobby:rooms') {
           setRooms(msg.rooms);
+          return;
+        }
+
+        if (msg.type === 'lobby:leaderboard') {
+          setLeaderboard(msg.entries);
           return;
         }
 
@@ -382,6 +397,11 @@ export default function App() {
 
         if (msg.type === 'room:state') {
           setRoomState(msg.state);
+          const currentPlayer = msg.state.players.find((p) => p.id === localPlayerIdRef.current);
+          if (currentPlayer && currentPlayer.team !== localTeamRef.current) {
+            localTeamRef.current = currentPlayer.team;
+            setLocalTeam(currentPlayer.team);
+          }
           engineRef.current?.syncRemotePlayers(msg.state.players);
           engineRef.current?.syncGrenades(msg.state.grenades);
           engineRef.current?.syncBarrels(msg.state.barrels);
@@ -497,7 +517,9 @@ export default function App() {
         if (msg.type === 'match:ended') {
           const cur = profileRef.current;
           const nextMapCount = cur.mapasJugados + 1;
-          const won = msg.winnerTeam === localTeamRef.current;
+          const won = msg.winnerPlayerId
+            ? msg.winnerPlayerId === localPlayerIdRef.current
+            : msg.winnerTeam === localTeamRef.current;
           updateProfileRef.current({
             ...cur,
             coins: cur.coins + msg.coinsEarned,
@@ -616,6 +638,7 @@ export default function App() {
           weaponId: profileRef.current.selectedPrimary,
           skinId: profileRef.current.equippedSkins[profileRef.current.selectedPrimary] || 'default',
           appearance: profileRef.current.appearance,
+          damageUpgradeLevel: profileRef.current.damageUpgrades?.[profileRef.current.selectedPrimary] ?? 0,
         });
       });
     },
@@ -655,6 +678,7 @@ export default function App() {
         weaponId: profileRef.current.selectedPrimary,
         skinId: profileRef.current.equippedSkins[profileRef.current.selectedPrimary] || 'default',
         appearance: profileRef.current.appearance,
+        damageUpgradeLevel: profileRef.current.damageUpgrades?.[profileRef.current.selectedPrimary] ?? 0,
       });
     });
   };
@@ -682,6 +706,7 @@ export default function App() {
         weaponId: profileRef.current.selectedPrimary,
         skinId: profileRef.current.equippedSkins[profileRef.current.selectedPrimary] || 'default',
         appearance: profileRef.current.appearance,
+        damageUpgradeLevel: profileRef.current.damageUpgrades?.[profileRef.current.selectedPrimary] ?? 0,
       });
     });
   };
@@ -745,6 +770,7 @@ export default function App() {
         <LobbyOverlay
           profile={profile}
           rooms={rooms}
+          leaderboard={leaderboard}
           pingMs={pingMs}
           wsConnected={wsConnected}
           errorText={errorText}
@@ -884,6 +910,13 @@ export default function App() {
           onOpenLoadout={() => setLoadoutOpen(true)}
           onCopyInvite={() => copyInviteLink(roomState.roomId)}
           onLeaveRoom={handleLeaveRoom}
+          onStartRoom={() => sendWs({ type: 'room:start' })}
+          onChangeTeam={() => sendWs({ type: 'team:change' })}
+          onTouchMovement={(x, z) => engineRef.current?.setTouchMovement(x, z)}
+          onTouchFire={(held) => engineRef.current?.setTouchFire(held)}
+          onTouchAds={(held) => engineRef.current?.setTouchAds(held)}
+          onTouchJump={() => engineRef.current?.setTouchJump()}
+          onTouchCrouch={(held) => engineRef.current?.setTouchCrouch(held)}
         />
       )}
 

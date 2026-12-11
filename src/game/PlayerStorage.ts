@@ -22,6 +22,8 @@ const DEFAULT_PROFILE: PlayerProfile = {
     pistol: ['default'],
     revolver: ['default'],
     heavy_pistol: ['default'],
+    pulse_pistol: ['default'],
+    rail_pistol: ['default'],
     knife: ['default'],
     grenade: ['default'],
   },
@@ -37,6 +39,8 @@ const DEFAULT_PROFILE: PlayerProfile = {
     pistol: 'default',
     revolver: 'default',
     heavy_pistol: 'default',
+    pulse_pistol: 'default',
+    rail_pistol: 'default',
     knife: 'default',
     grenade: 'default',
   } as Record<WeaponId | 'grenade', SkinId>,
@@ -61,6 +65,7 @@ const DEFAULT_PROFILE: PlayerProfile = {
   voiceMode: 'ptt',
   sensitivity: 1.0,
   masterMuted: false,
+  damageUpgrades: {},
 };
 
 export function loadProfile(): PlayerProfile {
@@ -86,6 +91,10 @@ export function loadProfile(): PlayerProfile {
       appearance: {
         ...DEFAULT_PROFILE.appearance,
         ...(parsed.appearance || {}),
+      },
+      damageUpgrades: {
+        ...DEFAULT_PROFILE.damageUpgrades,
+        ...(parsed.damageUpgrades || {}),
       },
     };
   } catch {

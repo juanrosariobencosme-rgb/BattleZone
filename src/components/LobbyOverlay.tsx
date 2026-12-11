@@ -20,6 +20,7 @@ import { getMapDef, MAP_LIST } from '../shared/maps';
 import { GRENADE_LIST, MELEE_LIST, PISTOL_WEAPONS, PRIMARY_WEAPONS } from '../shared/weapons';
 import type {
   GameMode,
+  LeaderboardEntry,
   GrenadeId,
   MapId,
   MeleeStyle,
@@ -35,6 +36,7 @@ import { AudioEngine } from '../game/AudioEngine';
 interface LobbyOverlayProps {
   profile: PlayerProfile;
   rooms: RoomSummary[];
+  leaderboard: LeaderboardEntry[];
   pingMs: number;
   wsConnected: boolean;
   errorText: string;
@@ -62,6 +64,7 @@ interface LobbyOverlayProps {
 export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
   profile,
   rooms,
+  leaderboard,
   pingMs,
   wsConnected,
   errorText,
@@ -86,6 +89,7 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
   const [roomPasswordInput, setRoomPasswordInput] = useState('');
   const [copiedRoomId, setCopiedRoomId] = useState<string | null>(null);
   const [modeFilter, setModeFilter] = useState<'ALL' | GameMode>('ALL');
+  const [leaderboardMode, setLeaderboardMode] = useState<'kills' | 'damage'>('kills');
 
   const [roomName, setRoomName] = useState('Arena Rivals 4v4');
   const [mode, setMode] = useState<GameMode>('4v4');
@@ -114,6 +118,9 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
 
   const mapsUntilAd = AdManager.getMapsUntilNextAd(profile.mapasJugados);
   const filteredRooms = modeFilter === 'ALL' ? rooms : rooms.filter((r) => r.mode === modeFilter);
+  const rankedPlayers = [...leaderboard].sort((a, b) =>
+    leaderboardMode === 'kills' ? b.kills - a.kills : b.damage - a.damage
+  );
 
   const handleSaveLink = (e: React.FormEvent) => {
     e.preventDefault();
@@ -165,6 +172,40 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
             <p className="text-xs text-slate-300">
               Duelos Tácticos 3D · 4 Slots de Combate · 10 Arenas Multinivel · Voz WebRTC
             </p>
+          </div>
+
+          <div className="fixed right-4 top-24 z-30 hidden w-64 rounded-xl border border-cyan-400/25 bg-[#070c18]/92 p-3 shadow-xl xl:block">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="font-display text-xs font-bold text-white">TOP 50 GLOBAL</span>
+              <div className="flex rounded bg-slate-950 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setLeaderboardMode('kills')}
+                  className={`rounded px-2 py-1 text-[10px] font-bold ${leaderboardMode === 'kills' ? 'bg-cyan-400 text-slate-950' : 'text-slate-400'}`}
+                >
+                  Kills
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLeaderboardMode('damage')}
+                  className={`rounded px-2 py-1 text-[10px] font-bold ${leaderboardMode === 'damage' ? 'bg-amber-400 text-slate-950' : 'text-slate-400'}`}
+                >
+                  Daño
+                </button>
+              </div>
+            </div>
+            <div className="max-h-72 space-y-1 overflow-y-auto">
+              {rankedPlayers.map((player, index) => (
+                <div key={player.id} className="flex items-center gap-2 rounded bg-slate-950/75 px-2 py-1 text-[11px]">
+                  <span className="w-5 font-mono-num text-slate-500">#{index + 1}</span>
+                  <span className="flex-1 truncate text-slate-200">{player.name}</span>
+                  <span className="font-mono-num font-bold text-cyan-300">
+                    {leaderboardMode === 'kills' ? player.kills : player.damage}
+                  </span>
+                </div>
+              ))}
+              {rankedPlayers.length === 0 && <p className="py-4 text-center text-xs text-slate-500">Sin datos todavía</p>}
+            </div>
           </div>
         </div>
 
@@ -470,7 +511,7 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
           )}
 
           <div className="flex items-center gap-1.5 mb-3 bg-slate-950/90 p-1 rounded-lg border border-slate-800 self-start">
-            {(['ALL', '2v2', '4v4', '6v6', '8v8'] as const).map((m) => (
+            {(['ALL', '2v2', '4v4', '6v6', '8v8', 'ffa'] as const).map((m) => (
               <button
                 key={m}
                 onClick={() => {
@@ -481,7 +522,7 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
                   modeFilter === m ? 'bg-cyan-400 text-slate-950' : 'text-slate-400 hover:text-white'
                 }`}
               >
-                {m === 'ALL' ? 'Todos' : m}
+                {m === 'ALL' ? 'Todos' : m === 'ffa' ? 'Todos contra todos' : m}
               </button>
             ))}
           </div>
@@ -516,7 +557,10 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5 text-[11px] text-slate-400 mt-0.5 flex-wrap">
-                          <span className="text-cyan-300 font-bold">{room.mode}</span>
+                          <span className="text-cyan-300 font-bold">
+                            {room.mode === 'ffa' ? 'Todos contra todos' : room.mode}
+                          </span>
+                          {room.phase === 'waiting' && <span className="text-amber-300">· En espera</span>}
                           <span aria-hidden="true">·</span>
                           <span className="text-slate-200">{room.mapName}</span>
                           <span aria-hidden="true">·</span>
@@ -583,7 +627,7 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
       {/* Bottom Controls Hint Bar */}
       <div className="flex items-center justify-between text-xs text-slate-300 flex-wrap gap-2 max-w-7xl w-full mx-auto">
         <span>
-          1 Principal · 2 Pistola · 3 Arma Blanca · 4/G Granada · C Deslizar · B Armas · F Inspeccionar · V Voz · Enter Chat
+          1 Principal · 2 Pistola · 3 Arma Blanca · 4/G Granada · W Correr · C Deslizar · B Armas · V Voz · T Chat
         </span>
         <span className="text-slate-400">
           Cero anuncios en combate · Faltan {mapsUntilAd} mapas para ciclo patrocinado
@@ -632,6 +676,7 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
                   <option value="4v4">4v4 (8 jugadores)</option>
                   <option value="6v6">6v6 (12 jugadores)</option>
                   <option value="8v8">8v8 (16 jugadores)</option>
+                  <option value="ffa">Todos contra todos (16 jugadores)</option>
                 </select>
               </div>
               <div>
@@ -701,7 +746,7 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
                 type="submit"
                 className="px-5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold"
               >
-                Crear y Entrar
+                Crear sala y esperar
               </button>
             </div>
           </form>

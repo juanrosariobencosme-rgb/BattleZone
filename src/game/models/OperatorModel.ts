@@ -52,7 +52,7 @@ export function getAppearanceKey(app?: OperatorAppearance, team: Team = 'A'): st
     armorColor: team === 'A' ? '#4b5542' : '#3d4539',
     glowColor: team === 'A' ? '#22d3ee' : '#fb923c',
   };
-  return `${a.outfit ?? 'swat'}|${a.helmet}|${a.visor}|${a.armor}|${a.backpack}|${a.meleeStyle ?? 'tactical'}|${a.scarfColor ?? ''}|${a.armorColor}|${a.glowColor}`;
+  return `${a.outfit ?? 'swat'}|${a.helmet}|${a.visor}|${a.armor}|${a.backpack}|${a.meleeStyle ?? 'tactical'}|${a.scarfColor ?? ''}|${a.armorColor}|${a.glowColor}|${a.armorPattern ?? 'solid'}|${a.operatorMark ?? 'none'}`;
 }
 
 export function drawOperatorNameSprite(

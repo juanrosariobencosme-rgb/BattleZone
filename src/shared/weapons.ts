@@ -259,6 +259,50 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     recoilYaw: 0.006,
     tracerColor: '#22d3ee',
   },
+  pulse_pistol: {
+    id: 'pulse_pistol',
+    slot: 2,
+    name: 'Arc-9 Pistola de Pulso',
+    shortName: 'Arc-9',
+    category: 'Pistola Energética',
+    damage: 29,
+    headshotMult: 1.9,
+    fireRateMs: 145,
+    magSize: 18,
+    reloadMs: 1250,
+    range: 105,
+    pellets: 1,
+    hipSpread: 0.017,
+    adsSpread: 0.002,
+    adsFov: 63,
+    moveSpeedMult: 1.14,
+    auto: true,
+    recoilPitch: 0.012,
+    recoilYaw: 0.004,
+    tracerColor: '#67e8f9',
+  },
+  rail_pistol: {
+    id: 'rail_pistol',
+    slot: 2,
+    name: 'Rail-75 Pistola de Riel',
+    shortName: 'Rail-75',
+    category: 'Pistola de Precisión',
+    damage: 56,
+    headshotMult: 2.25,
+    fireRateMs: 520,
+    magSize: 6,
+    reloadMs: 1500,
+    range: 150,
+    pellets: 1,
+    hipSpread: 0.025,
+    adsSpread: 0.0007,
+    adsFov: 58,
+    moveSpeedMult: 1.08,
+    auto: false,
+    recoilPitch: 0.038,
+    recoilYaw: 0.006,
+    tracerColor: '#f0abfc',
+  },
 
   // Slot 3: Melee Knife/Blade (cosmetic style selected from MELEE_LIST)
   knife: {
@@ -301,6 +345,8 @@ export const PISTOL_WEAPONS: WeaponDef[] = [
   WEAPONS.pistol,
   WEAPONS.revolver,
   WEAPONS.heavy_pistol,
+  WEAPONS.pulse_pistol,
+  WEAPONS.rail_pistol,
 ];
 
 export const WEAPON_LIST: WeaponDef[] = [
@@ -319,7 +365,7 @@ export const PRIMARY_IDS: PrimaryWeaponId[] = [
   'sniper',
   'arctic_sniper',
 ];
-export const PISTOL_IDS: PistolId[] = ['pistol', 'revolver', 'heavy_pistol'];
+export const PISTOL_IDS: PistolId[] = ['pistol', 'revolver', 'heavy_pistol', 'pulse_pistol', 'rail_pistol'];
 
 export const MELEES: Record<MeleeStyle, MeleeDef> = {
   tactical: {
@@ -364,6 +410,20 @@ export const MELEES: Record<MeleeStyle, MeleeDef> = {
     category: 'Filo Ancestral',
     color: '#34d399',
   },
+  plasma_katana: {
+    id: 'plasma_katana',
+    name: 'Katana de Plasma Cerúleo',
+    shortName: 'Katana Plasma',
+    category: 'Hoja Energética',
+    color: '#22d3ee',
+  },
+  void_sickle: {
+    id: 'void_sickle',
+    name: 'Guadaña del Vacío',
+    shortName: 'Guadaña Vacío',
+    category: 'Hoja del Vacío',
+    color: '#a855f7',
+  },
 };
 
 export const MELEE_LIST: MeleeDef[] = [
@@ -373,6 +433,8 @@ export const MELEE_LIST: MeleeDef[] = [
   MELEES.amethyst_sword,
   MELEES.sapphire_hammer,
   MELEES.jade_dagger,
+  MELEES.plasma_katana,
+  MELEES.void_sickle,
 ];
 
 export const GRENADES: Record<GrenadeId, GrenadeDef> = {
@@ -523,9 +585,10 @@ export const SKIN_LIST: SkinDef[] = [
   SKINS.gold,
 ];
 
-export const MODE_MAX_PLAYERS: Record<'2v2' | '4v4' | '6v6' | '8v8', number> = {
+export const MODE_MAX_PLAYERS: Record<'2v2' | '4v4' | '6v6' | '8v8' | 'ffa', number> = {
   '2v2': 4,
   '4v4': 8,
   '6v6': 12,
   '8v8': 16,
+  ffa: 16,
 };
