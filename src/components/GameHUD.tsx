@@ -42,6 +42,7 @@ export interface LocalHudState {
   spread: number;
   pointerLocked: boolean;
   grenadeCooldownPct: number;
+  lootChestNearby: boolean;
 }
 
 export interface KillBannerInfo {
@@ -258,6 +259,13 @@ export const GameHUD: React.FC<GameHUDProps> = ({
       {(localPlayer?.spawnProtectionRemainingMs ?? 0) > 0 && (
         <div className="fixed top-20 left-1/2 -translate-x-1/2 rounded-lg border border-cyan-300/50 bg-slate-950/85 px-3 py-1.5 text-xs font-bold text-cyan-200 shadow-lg">
           PROTECCIÓN DE APARICIÓN · {Math.ceil((localPlayer?.spawnProtectionRemainingMs ?? 0) / 1000)}s
+        </div>
+      )}
+
+      {hud.lootChestNearby && alive && roomState.phase === 'playing' && (
+        <div className="fixed bottom-28 left-1/2 -translate-x-1/2 rounded-xl border-2 border-amber-300/80 bg-slate-950/95 px-4 py-2 text-center shadow-[0_0_28px_rgba(245,158,11,.35)]">
+          <div className="font-display text-sm font-extrabold tracking-wider text-amber-300">COFRE LEGENDARIO</div>
+          <div className="mt-0.5 text-[11px] font-bold text-white">Presiona E · Chance 5% de Eclipse-X</div>
         </div>
       )}
 

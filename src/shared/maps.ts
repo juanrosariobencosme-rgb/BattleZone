@@ -72,6 +72,7 @@ export interface GameMapDef {
   spawnsA: Vec3[];
   spawnsB: Vec3[];
   waypoints: Vec3[];
+  lootChest?: Vec3;
 }
 
 function makeArenaBase(
@@ -82,7 +83,8 @@ function makeArenaBase(
   halfZ: number,
   theme: MapTheme,
   blocks: MapBlock[],
-  extraWaypoints: Vec3[] = []
+  extraWaypoints: Vec3[] = [],
+  lootChest?: Vec3
 ): GameMapDef {
   const spawnsA: Vec3[] = [
     { x: -halfX + 7, y: 0, z: -18 },
@@ -112,7 +114,18 @@ function makeArenaBase(
     { x: halfX * 0.28, y: 0, z: -halfZ * 0.25 },
     ...extraWaypoints,
   ];
-  return { id, name, subtitle, bounds: { halfX, halfZ }, theme, blocks, spawnsA, spawnsB, waypoints };
+  return {
+    id,
+    name,
+    subtitle,
+    bounds: { halfX, halfZ },
+    theme,
+    blocks,
+    spawnsA,
+    spawnsB,
+    waypoints,
+    lootChest,
+  };
 }
 
 /**
@@ -381,7 +394,8 @@ export const MAPS: Record<MapId, GameMapDef> = {
       { x: 24, y: 4.15, z: 34 },
       { x: -34, y: 0, z: 22 },
       { x: 34, y: 0, z: -22 },
-    ]
+    ],
+    { x: 0, y: 0, z: 10 }
   ),
 
   desert_outpost: makeArenaBase(

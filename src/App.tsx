@@ -116,6 +116,7 @@ export default function App() {
     spread: 0.02,
     pointerLocked: false,
     grenadeCooldownPct: 1,
+    lootChestNearby: false,
   });
 
   const [adProgress, setAdProgress] = useState({ spot: 1, total: 2, secondsLeft: 4 });
@@ -219,6 +220,7 @@ export default function App() {
       onToggleLoadout: () => setLoadoutOpen((prev) => !prev),
       onPttChange: (held) => voiceRef.current?.setPttHeld(held),
       onWebGLContextLost: () => setWebglLost(true),
+      onLootChestOpen: () => sendWs({ type: 'loot:open' }),
     });
 
     engine.setSensitivity(profileRef.current.sensitivity);
@@ -387,6 +389,7 @@ export default function App() {
           const me = msg.state.players.find((p) => p.id === msg.playerId);
           engineRef.current?.loadMap(msg.state.mapId);
           engineRef.current?.syncBarrels(msg.state.barrels);
+          engineRef.current?.syncLootChest(msg.state.lootChest);
           engineRef.current?.setLocalIdentity(msg.playerId, msg.team, me ? { x: me.x, y: me.y, z: me.z } : undefined);
           engineRef.current?.setLocalAlive(true, me ? { x: me.x, y: me.y, z: me.z } : undefined);
           engineRef.current?.setMode('playing');
@@ -485,6 +488,35 @@ export default function App() {
           return;
         }
 
+        if (msg.type === 'loot:result') {
+          if (msg.obtained && msg.weaponId === 'eclipse_x') {
+            const cur = profileRef.current;
+            updateProfileRef.current({
+              ...cur,
+              selectedPrimary: 'eclipse_x',
+              unlockedExclusiveWeapons: Array.from(
+                new Set([...(cur.unlockedExclusiveWeapons || []), 'eclipse_x'])
+              ),
+            });
+            setActiveSlot(1);
+            activeSlotRef.current = 1;
+            engineRef.current?.setLoadout(
+              'eclipse_x',
+              cur.equippedSkins.eclipse_x || 'default',
+              cur.selectedGrenade,
+              cur.appearance.meleeStyle
+            );
+          }
+          setKillBanner({
+            victimName: msg.obtained ? 'ECLIPSE-X OBTENIDA' : 'COFRE VACÍO',
+            headshot: msg.obtained,
+            coinsEarned: msg.obtained ? 100 : 0,
+          });
+          window.clearTimeout(killBannerTimerRef.current);
+          killBannerTimerRef.current = window.setTimeout(() => setKillBanner(null), 2600);
+          return;
+        }
+
         if (msg.type === 'barrel:hit') {
           engineRef.current?.triggerBarrelHit(msg.barrelId, msg.hpPct, {
             x: msg.x,
@@ -536,6 +568,7 @@ export default function App() {
             const me = msg.state.players.find((p) => p.id === localPlayerIdRef.current);
             engineRef.current?.loadMap(msg.mapId);
             engineRef.current?.syncBarrels(msg.state.barrels);
+            engineRef.current?.syncLootChest(msg.state.lootChest);
             engineRef.current?.setLocalAlive(true, me ? { x: me.x, y: me.y, z: me.z } : undefined);
             engineRef.current?.syncRemotePlayers(msg.state.players);
             setView('playing');

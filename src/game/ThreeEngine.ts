@@ -65,6 +65,7 @@ export interface EngineCallbacks {
     spread: number;
     pointerLocked: boolean;
     grenadeCooldownPct: number;
+    lootChestNearby: boolean;
   }) => void;
   onPlayerStateSend: (state: {
     x: number;
@@ -101,6 +102,7 @@ export interface EngineCallbacks {
   onToggleLoadout?: () => void;
   onPttChange?: (held: boolean) => void;
   onWebGLContextLost?: () => void;
+  onLootChestOpen?: () => void;
 }
 
 interface TracerEffect {
@@ -224,6 +226,8 @@ export class ThreeEngine {
   private mapRaycastTargets: THREE.Object3D[] = [];
   private barrelRefs = new Map<string, BarrelVisualRef>();
   private intactBarrelIds = new Set<string>();
+  private lootChestGroup: THREE.Group | null = null;
+  private lootChestState: { x: number; y: number; z: number; opened: boolean } | null = null;
   private proceduralTextures: THREE.Texture[] = [];
   private skinTextureCache = new Map<string, THREE.CanvasTexture>();
 
@@ -279,6 +283,8 @@ export class ThreeEngine {
     burst_rifle: WEAPONS.burst_rifle.magSize,
     smg: WEAPONS.smg.magSize,
     lmg: WEAPONS.lmg.magSize,
+    vector_9: WEAPONS.vector_9.magSize,
+    eclipse_x: WEAPONS.eclipse_x.magSize,
     shotgun: WEAPONS.shotgun.magSize,
     auto_shotgun: WEAPONS.auto_shotgun.magSize,
     sniper: WEAPONS.sniper.magSize,
@@ -293,6 +299,7 @@ export class ThreeEngine {
     rail_pistol: WEAPONS.rail_pistol.magSize,
     shock_pistol: WEAPONS.shock_pistol.magSize,
     nova_revolver: WEAPONS.nova_revolver.magSize,
+    meteor_pistol: WEAPONS.meteor_pistol.magSize,
     knife: 1,
   };
   private reloading = false;
@@ -633,6 +640,19 @@ export class ThreeEngine {
     this.viewModelRoot.visible = this.mode === 'playing' && alive;
   }
 
+  public syncLootChest(chest?: { x: number; y: number; z: number; opened: boolean }) {
+    this.lootChestState = chest ? { ...chest } : null;
+    if (!this.lootChestGroup) return;
+    this.lootChestGroup.visible = Boolean(chest);
+    this.lootChestGroup.rotation.z = chest?.opened ? -Math.PI / 2.2 : 0;
+    this.lootChestGroup.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh && obj.userData.isChestGlow) {
+        const mat = (obj as THREE.Mesh).material as THREE.MeshStandardMaterial;
+        mat.emissiveIntensity = chest?.opened ? 0.15 : 1.8;
+      }
+    });
+  }
+
   public setLoadout(
     weaponId: WeaponId,
     skinId: SkinId,
@@ -697,6 +717,7 @@ export class ThreeEngine {
       weaponId === 'rail_pistol' ||
       weaponId === 'shock_pistol' ||
       weaponId === 'nova_revolver' ||
+      weaponId === 'meteor_pistol' ||
       weaponId === 'knife';
     this.leftArmGroup.visible = weaponId !== 'knife';
     if (isOneHanded) {
@@ -1043,6 +1064,8 @@ export class ThreeEngine {
     this.mapRaycastTargets = [];
     this.barrelRefs.clear();
     this.intactBarrelIds.clear();
+    this.lootChestGroup = null;
+    this.lootChestState = null;
     for (const { id } of getMapBarrels(mapId)) {
       this.intactBarrelIds.add(id);
     }
@@ -1151,6 +1174,40 @@ export class ThreeEngine {
     this.mapDef.blocks.forEach((b, idx) => {
       buildBlenderMapBlock(b, theme, ctx, b.kind === 'barrel' ? getBarrelId(idx) : undefined);
     });
+
+    if (this.mapDef.lootChest) {
+      const chest = new THREE.Group();
+      const baseMat = new THREE.MeshStandardMaterial({
+        color: 0x4c1d95,
+        emissive: 0x7c3aed,
+        emissiveIntensity: 0.38,
+        metalness: 0.78,
+        roughness: 0.24,
+      });
+      const trimMat = new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 1.5,
+        metalness: 0.9,
+        roughness: 0.18,
+      });
+      const base = new THREE.Mesh(makeBeveledBox(1.45, 0.68, 0.82, 0.12), baseMat);
+      base.position.y = 0.38;
+      const lid = new THREE.Mesh(makeBeveledBox(1.48, 0.34, 0.84, 0.13), baseMat);
+      lid.position.y = 0.88;
+      lid.userData.isChestLid = true;
+      const trim = new THREE.Mesh(makeBeveledBox(1.52, 0.08, 0.88, 0.03), trimMat);
+      trim.position.y = 0.73;
+      trim.userData.isChestGlow = true;
+      const rune = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), trimMat);
+      rune.position.set(0, 0.73, -0.46);
+      rune.userData.isChestGlow = true;
+      chest.add(base, lid, trim, rune);
+      chest.position.set(this.mapDef.lootChest.x, this.mapDef.lootChest.y, this.mapDef.lootChest.z);
+      chest.rotation.y = Math.PI / 4;
+      this.mapGroup.add(chest);
+      this.lootChestGroup = chest;
+    }
 
     this.rebuildAmbientParticles(halfX, halfZ, theme);
 
@@ -1294,20 +1351,7 @@ export class ThreeEngine {
     this.muzzleFlashMesh.visible = false;
     this.viewModelRoot.add(this.muzzleFlashMesh);
 
-    const allIds: WeaponId[] = [
-      'ar',
-      'burst_rifle',
-      'smg',
-      'lmg',
-      'shotgun',
-      'auto_shotgun',
-      'sniper',
-      'arctic_sniper',
-      'pistol',
-      'revolver',
-      'heavy_pistol',
-      'knife',
-    ];
+    const allIds = Object.keys(WEAPONS) as WeaponId[];
     allIds.forEach((wId) => {
       const grp = createBlenderWeaponMesh(wId, 1.0, this.weaponMatsCache, this.currentMeleeStyle);
       grp.visible = wId === this.currentWeapon;
@@ -2289,6 +2333,14 @@ export class ThreeEngine {
       this.triggerSlide();
     } else if (e.code === 'KeyR') {
       this.startReload();
+    } else if (e.code === 'KeyE' && firstPress) {
+      if (
+        this.lootChestState &&
+        !this.lootChestState.opened &&
+        Math.hypot(this.pos.x - this.lootChestState.x, this.pos.z - this.lootChestState.z) <= 3.2
+      ) {
+        this.callbacks.onLootChestOpen?.();
+      }
     } else if (e.code === 'KeyF') {
       this.inspectTimer = 0.85;
     } else if (e.code === 'KeyG' || e.code === 'Digit4') {
@@ -3283,6 +3335,11 @@ export class ThreeEngine {
     if (now - this.lastHudSendAt >= 50) {
       this.lastHudSendAt = now;
       const grenadeReadyPct = Math.min(1, (now / 1000 - this.lastGrenadeAt) / 4.5);
+      const lootChestNearby = Boolean(
+        this.lootChestState &&
+          !this.lootChestState.opened &&
+          Math.hypot(this.pos.x - this.lootChestState.x, this.pos.z - this.lootChestState.z) <= 3.2
+      );
       const spread =
         THREE.MathUtils.lerp(weapon.hipSpread, weapon.adsSpread, this.adsBlend) * (horizSpeed > 1.2 ? 1.35 : 1);
       this.callbacks.onHudUpdate({
@@ -3296,6 +3353,7 @@ export class ThreeEngine {
         spread,
         pointerLocked: this.pointerLocked,
         grenadeCooldownPct: grenadeReadyPct,
+        lootChestNearby,
       });
     }
   }

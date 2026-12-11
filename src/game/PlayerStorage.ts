@@ -22,6 +22,8 @@ const DEFAULT_PROFILE: PlayerProfile = {
     nova_rifle: ['default'],
     phase_carbine: ['default'],
     scorch_lmg: ['default'],
+    vector_9: ['default'],
+    eclipse_x: ['default'],
     pistol: ['default'],
     revolver: ['default'],
     heavy_pistol: ['default'],
@@ -29,6 +31,7 @@ const DEFAULT_PROFILE: PlayerProfile = {
     rail_pistol: ['default'],
     shock_pistol: ['default'],
     nova_revolver: ['default'],
+    meteor_pistol: ['default'],
     knife: ['default'],
     grenade: ['default'],
   },
@@ -44,6 +47,8 @@ const DEFAULT_PROFILE: PlayerProfile = {
     nova_rifle: 'default',
     phase_carbine: 'default',
     scorch_lmg: 'default',
+    vector_9: 'default',
+    eclipse_x: 'default',
     pistol: 'default',
     revolver: 'default',
     heavy_pistol: 'default',
@@ -51,6 +56,7 @@ const DEFAULT_PROFILE: PlayerProfile = {
     rail_pistol: 'default',
     shock_pistol: 'default',
     nova_revolver: 'default',
+    meteor_pistol: 'default',
     knife: 'default',
     grenade: 'default',
   } as Record<WeaponId | 'grenade', SkinId>,
@@ -76,6 +82,7 @@ const DEFAULT_PROFILE: PlayerProfile = {
   sensitivity: 1.0,
   masterMuted: false,
   damageUpgrades: {},
+  unlockedExclusiveWeapons: [],
 };
 
 export function loadProfile(): PlayerProfile {
@@ -106,6 +113,7 @@ export function loadProfile(): PlayerProfile {
         ...DEFAULT_PROFILE.damageUpgrades,
         ...(parsed.damageUpgrades || {}),
       },
+      unlockedExclusiveWeapons: parsed.unlockedExclusiveWeapons || [],
     };
   } catch {
     return structuredClone(DEFAULT_PROFILE);

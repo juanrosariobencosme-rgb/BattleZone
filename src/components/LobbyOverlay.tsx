@@ -19,7 +19,13 @@ import {
 } from 'lucide-react';
 import { OperatorCustomizerPanel } from './OperatorCustomizerPanel';
 import { getMapDef, MAP_LIST } from '../shared/maps';
-import { GRENADE_LIST, MELEE_LIST, PISTOL_WEAPONS, PRIMARY_WEAPONS } from '../shared/weapons';
+import {
+  EXCLUSIVE_WEAPONS,
+  GRENADE_LIST,
+  MELEE_LIST,
+  PISTOL_WEAPONS,
+  PRIMARY_WEAPONS,
+} from '../shared/weapons';
 import type {
   GameMode,
   LeaderboardEntry,
@@ -129,6 +135,7 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
   const rankedPlayers = [...leaderboard].sort((a, b) =>
     leaderboardMode === 'kills' ? b.kills - a.kills : b.damage - a.damage
   );
+  const visiblePrimaryWeapons = [...PRIMARY_WEAPONS, ...EXCLUSIVE_WEAPONS];
 
   const handleSaveLink = (e: React.FormEvent) => {
     e.preventDefault();
@@ -169,7 +176,7 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
       }`}
     >
       {/* Top Esports Command Header */}
-      <div className="flex h-[76px] shrink-0 items-center justify-between gap-4 max-w-[1600px] w-full mx-auto">
+      <div className="lobby-topbar flex h-[76px] shrink-0 items-center justify-between gap-4 max-w-[1600px] w-full mx-auto">
         <div className="flex items-center gap-4">
           <img
             src="/assets/aistudio/image_643f0ca4.png"
@@ -186,7 +193,7 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
             </p>
           </div>
 
-          <div className="fixed right-4 top-[88px] z-30 hidden w-56 rounded-xl border border-cyan-400/25 bg-[#070c18]/92 p-2.5 shadow-xl 2xl:block">
+          <div className="lobby-ranking-panel hidden xl:block w-[285px] rounded-xl border border-cyan-400/25 bg-[#070c18]/92 p-2 shadow-xl">
             <div className="mb-2 flex items-center justify-between">
               <span className="font-display text-xs font-bold text-white">TOP 50 GLOBAL</span>
               <div className="flex rounded bg-slate-950 p-0.5">
@@ -206,8 +213,8 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
                 </button>
               </div>
             </div>
-            <div className="max-h-44 space-y-1 overflow-hidden">
-              {rankedPlayers.map((player, index) => (
+            <div className="space-y-1 overflow-hidden">
+              {rankedPlayers.slice(0, 3).map((player, index) => (
                 <div key={player.id} className="flex items-center gap-2 rounded bg-slate-950/75 px-2 py-1 text-[11px]">
                   <span className="w-5 font-mono-num text-slate-500">#{index + 1}</span>
                   <span className="flex-1 truncate text-slate-200">{player.name}</span>
@@ -216,7 +223,7 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
                   </span>
                 </div>
               ))}
-              {rankedPlayers.length === 0 && <p className="py-4 text-center text-xs text-slate-500">Sin datos todavía</p>}
+              {rankedPlayers.length === 0 && <p className="py-2 text-center text-xs text-slate-500">Sin datos todavía</p>}
             </div>
           </div>
         </div>
@@ -362,31 +369,41 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
           <div className="lobby-primary">
             <div className="flex items-center justify-between mb-1">
               <span className="text-[11px] font-extrabold text-cyan-300 uppercase tracking-wider">
-                1 · Arma Principal ({PRIMARY_WEAPONS.length})
+                1 · Arma Principal ({visiblePrimaryWeapons.length})
               </span>
               <span className="text-[10px] text-amber-400 font-semibold">
                 {profile.equippedSkins[profile.selectedPrimary]}
               </span>
             </div>
             <div className="grid grid-cols-4 gap-1">
-              {PRIMARY_WEAPONS.map((w) => (
+              {visiblePrimaryWeapons.map((w) => {
+                const isExclusive = w.isExclusive;
+                const locked = isExclusive && !profile.unlockedExclusiveWeapons?.includes(w.id as 'eclipse_x');
+                return (
                 <button
                   key={w.id}
+                  disabled={locked}
                   onClick={() => {
                     AudioEngine.playUiClick();
                     onUpdateProfile({ ...profile, selectedPrimary: w.id as PrimaryWeaponId });
                     onPreviewShowcaseWeapon(w.id);
                   }}
                   className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border text-left transition-all ${
-                    profile.selectedPrimary === w.id
+                    locked
+                      ? 'cursor-not-allowed border-purple-500/30 bg-purple-950/30 text-purple-300/60'
+                      : profile.selectedPrimary === w.id
                       ? 'bg-cyan-500/20 border-cyan-400 text-white'
                       : 'bg-slate-950/80 border-slate-800 text-slate-400 hover:text-white'
                   }`}
                 >
-                  <div className="truncate">{w.shortName}</div>
+                  <div className="truncate flex items-center gap-1">
+                    {locked && <Lock className="h-3 w-3 shrink-0" />}
+                    {w.shortName}
+                  </div>
                   <div className="text-[10px] text-slate-400 font-normal truncate">{w.category}</div>
                 </button>
-              ))}
+                );
+              })}
             </div>
           </div>
 
@@ -547,6 +564,14 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
+              {rankedPlayers[0] && (
+                <div className="lobby-ranking-summary hidden items-center gap-2 rounded-lg border border-slate-700 bg-slate-950/90 px-2 py-1 text-[10px]">
+                  <span className="font-bold text-cyan-300">TOP {rankedPlayers[0].name}</span>
+                  <span className="text-slate-400">
+                    {leaderboardMode === 'kills' ? `${rankedPlayers[0].kills} KILLS` : `${rankedPlayers[0].damage} DAÑO`}
+                  </span>
+                </div>
+              )}
               <span className={`font-mono-num text-xs font-bold ${wsConnected ? 'text-emerald-400' : 'text-amber-400'}`}>
                 {wsConnected ? `${pingMs} ms` : 'Reconectando...'}
               </span>

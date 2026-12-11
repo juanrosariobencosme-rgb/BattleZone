@@ -20,6 +20,7 @@ import type {
   GameMode,
   GrenadeEntity,
   GrenadeId,
+  LootChestState,
   MapId,
   MapVoteOption,
   OperatorAppearance,
@@ -211,6 +212,7 @@ interface Room {
   players: Map<string, ServerPlayer>;
   grenades: GrenadeEntity[];
   barrels: Map<string, ServerBarrel>;
+  lootChest?: LootChestState;
   voteOptions: MapVoteOption[];
   votes: Map<string, MapId>;
   voteEndsAt: number;
@@ -564,6 +566,9 @@ function createRoom(opts: {
     players: new Map(),
     grenades: [],
     barrels: new Map(),
+    lootChest: getMapDef(opts.mapId).lootChest
+      ? { id: 'legendary_chest', ...getMapDef(opts.mapId).lootChest!, opened: false }
+      : undefined,
     voteOptions: [],
     votes: new Map(),
     voteEndsAt: 0,
@@ -672,6 +677,7 @@ function toRoomStatePayload(room: Room): RoomStatePayload {
     players,
     grenades: room.grenades,
     barrels,
+    lootChest: room.lootChest,
     voteOptions: room.phase === 'voting' ? voteOptions : undefined,
     voteRemainingSec: room.phase === 'voting' ? Math.max(0, Math.ceil((room.voteEndsAt - Date.now()) / 1000)) : undefined,
     winnerTeam: room.winnerTeam,
@@ -842,6 +848,10 @@ function startNextMap(room: Room) {
   room.voteOptions = [];
   room.votes.clear();
   initRoomBarrels(room);
+  const chestPosition = getMapDef(room.mapId).lootChest;
+  room.lootChest = chestPosition
+    ? { id: 'legendary_chest', ...chestPosition, opened: false }
+    : undefined;
 
   let idxA = 0;
   let idxB = 0;
@@ -1865,6 +1875,26 @@ async function startServer() {
         return;
       }
 
+      if (msg.type === 'loot:open') {
+        if (!room.lootChest || room.lootChest.opened || room.phase !== 'playing') return;
+        const distance = Math.hypot(player.x - room.lootChest.x, player.z - room.lootChest.z);
+        if (distance > 3.2 || !player.alive) return;
+
+        room.lootChest.opened = true;
+        const obtained = Math.random() < 0.05;
+        if (obtained) {
+          player.weaponId = 'eclipse_x';
+          player.damageUpgradeLevel = 0;
+        }
+        sendTo(player.ws, {
+          type: 'loot:result',
+          obtained,
+          weaponId: obtained ? 'eclipse_x' : undefined,
+        });
+        broadcastRoom(room, { type: 'room:state', state: toRoomStatePayload(room) });
+        return;
+      }
+
       if (msg.type === 'player:shoot') {
         if (!player.alive || room.phase !== 'playing' || Date.now() < player.spawnProtectionUntil) return;
         const weapon = WEAPONS[msg.weaponId];
@@ -1939,7 +1969,11 @@ async function startServer() {
                 ? weapon.damage * 3.8
                 : weapon.damage;
           const upgradedDamage = baseDmg + (weapon.isMelee ? 0 : player.damageUpgradeLevel * 5);
-          const finalDmg = isHeadshot ? upgradedDamage * weapon.headshotMult : upgradedDamage;
+          const finalDmg = weapon.oneShot
+            ? hitVictim.maxHp
+            : isHeadshot
+              ? upgradedDamage * weapon.headshotMult
+              : upgradedDamage;
           applyDamage(room, player, hitVictim, finalDmg, weapon.shortName, isHeadshot);
         } else if (msg.hitBarrelId) {
           const barrel = room.barrels.get(msg.hitBarrelId);

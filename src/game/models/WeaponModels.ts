@@ -315,7 +315,7 @@ export function createBlenderWeaponMesh(
       const leg = add(new THREE.CylinderGeometry(0.009, 0.008, 0.17, 8), metalMat, side * 0.048, -0.07, -0.4);
       leg.rotation.z = side * 0.36;
     }
-  } else if (id === 'smg') {
+  } else if (id === 'smg' || id === 'vector_9') {
     // Compact Suppressed Spec-Ops SMG (matching 22bad8a7 & 1_411056e8)
     const smgFrame = makeExtrudedSilhouette(
       [
@@ -486,7 +486,7 @@ export function createBlenderWeaponMesh(
     add(makeBeveledBox(0.038, 0.085, 0.04, 0.008), gripMat, 0, -0.065, -0.26);
     add(makeBeveledBox(0.044, 0.036, 0.072, 0.006), darkMat, 0, 0.074, 0.0);
     add(new THREE.PlaneGeometry(0.028, 0.022), glassMat, 0, 0.076, -0.035);
-  } else if (id === 'sniper') {
+  } else if (id === 'sniper' || id === 'eclipse_x') {
     // Precision Thumbhole Sniper Chassis (AWP Olive / Arctic White reference 224339 & 224321)
     const chassis = makeExtrudedSilhouette(
       [
@@ -651,7 +651,8 @@ export function createBlenderWeaponMesh(
     id === 'pistol' ||
     id === 'pulse_pistol' ||
     id === 'rail_pistol' ||
-    id === 'shock_pistol'
+    id === 'shock_pistol' ||
+    id === 'meteor_pistol'
   ) {
     // Sculpted Sci-Fi Tactical Sidearm (matching 1_411056e8 row 1-2)
     const frame = makeExtrudedSilhouette(

@@ -12,7 +12,9 @@ export type PrimaryWeaponId =
   | 'arctic_sniper'
   | 'nova_rifle'
   | 'phase_carbine'
-  | 'scorch_lmg';
+  | 'scorch_lmg'
+  | 'vector_9'
+  | 'eclipse_x';
 export type PistolId =
   | 'pistol'
   | 'revolver'
@@ -20,9 +22,11 @@ export type PistolId =
   | 'pulse_pistol'
   | 'rail_pistol'
   | 'shock_pistol'
-  | 'nova_revolver';
+  | 'nova_revolver'
+  | 'meteor_pistol';
 export type KnifeId = 'knife';
 export type WeaponId = PrimaryWeaponId | PistolId | KnifeId;
+export type ExclusiveWeaponId = 'eclipse_x';
 export type LoadoutSlot = 1 | 2 | 3;
 
 export type GrenadeId = 'frag' | 'smoke' | 'incendiary' | 'flash' | 'plasma' | 'cluster';
@@ -101,6 +105,8 @@ export interface WeaponDef {
   tracerColor: string;
   isMelee?: boolean;
   hasScope?: boolean;
+  isExclusive?: boolean;
+  oneShot?: boolean;
 }
 
 export interface MeleeDef {
@@ -163,6 +169,7 @@ export interface PlayerProfile {
   sensitivity: number;
   masterMuted: boolean;
   damageUpgrades?: Partial<Record<WeaponId, number>>;
+  unlockedExclusiveWeapons?: ExclusiveWeaponId[];
 }
 
 export interface RoomSummary {
@@ -241,6 +248,14 @@ export interface BarrelState {
   intact: boolean;
 }
 
+export interface LootChestState {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  opened: boolean;
+}
+
 export interface KillFeedItem {
   id: string;
   killerName: string;
@@ -282,6 +297,7 @@ export interface RoomStatePayload {
   players: PlayerSnapshot[];
   grenades: GrenadeEntity[];
   barrels?: BarrelState[];
+  lootChest?: LootChestState;
   voteOptions?: MapVoteOption[];
   voteRemainingSec?: number;
   winnerTeam?: Team | 'DRAW';
@@ -358,6 +374,7 @@ export type ClientMessage =
       origin: Vec3;
       velocity: Vec3;
     }
+  | { type: 'loot:open' }
   | {
       type: 'player:loadout';
       weaponId: WeaponId;
@@ -409,6 +426,7 @@ export type ServerMessage =
       type: 'player:slow';
       durationMs: number;
     }
+  | { type: 'loot:result'; obtained: boolean; weaponId?: WeaponId }
   | {
       type: 'barrel:hit';
       barrelId: string;

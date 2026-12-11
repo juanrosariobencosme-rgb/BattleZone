@@ -257,6 +257,53 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     recoilYaw: 0.012,
     tracerColor: '#fb7185',
   },
+  vector_9: {
+    id: 'vector_9',
+    slot: 1,
+    name: 'Vector-9 Subfusil de Combate',
+    shortName: 'Vector-9',
+    category: 'SMG CQC',
+    damage: 18,
+    headshotMult: 1.55,
+    fireRateMs: 58,
+    magSize: 42,
+    reloadMs: 1380,
+    range: 92,
+    pellets: 1,
+    hipSpread: 0.027,
+    adsSpread: 0.007,
+    adsFov: 60,
+    moveSpeedMult: 1.15,
+    auto: true,
+    recoilPitch: 0.009,
+    recoilYaw: 0.009,
+    tracerColor: '#facc15',
+  },
+  eclipse_x: {
+    id: 'eclipse_x',
+    slot: 1,
+    name: 'Eclipse-X Arma Legendaria',
+    shortName: 'Eclipse-X',
+    category: 'Exclusiva del Cofre',
+    damage: 1000,
+    headshotMult: 1,
+    fireRateMs: 780,
+    magSize: 1,
+    reloadMs: 2400,
+    range: 190,
+    pellets: 1,
+    hipSpread: 0.018,
+    adsSpread: 0.0005,
+    adsFov: 42,
+    moveSpeedMult: 0.96,
+    auto: false,
+    recoilPitch: 0.08,
+    recoilYaw: 0.015,
+    tracerColor: '#a855f7',
+    hasScope: true,
+    isExclusive: true,
+    oneShot: true,
+  },
 
   // Slot 2: Secondary Pistols
   pistol: {
@@ -413,6 +460,28 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     recoilYaw: 0.007,
     tracerColor: '#fde68a',
   },
+  meteor_pistol: {
+    id: 'meteor_pistol',
+    slot: 2,
+    name: 'Meteor-30 Pistola Pesada',
+    shortName: 'Meteor-30',
+    category: 'Pistola de Impacto',
+    damage: 42,
+    headshotMult: 1.95,
+    fireRateMs: 250,
+    magSize: 12,
+    reloadMs: 1450,
+    range: 118,
+    pellets: 1,
+    hipSpread: 0.018,
+    adsSpread: 0.0014,
+    adsFov: 61,
+    moveSpeedMult: 1.1,
+    auto: false,
+    recoilPitch: 0.028,
+    recoilYaw: 0.006,
+    tracerColor: '#fb923c',
+  },
 
   // Slot 3: Melee Knife/Blade (cosmetic style selected from MELEE_LIST)
   knife: {
@@ -452,6 +521,7 @@ export const PRIMARY_WEAPONS: WeaponDef[] = [
   WEAPONS.nova_rifle,
   WEAPONS.phase_carbine,
   WEAPONS.scorch_lmg,
+  WEAPONS.vector_9,
 ];
 
 export const PISTOL_WEAPONS: WeaponDef[] = [
@@ -462,7 +532,10 @@ export const PISTOL_WEAPONS: WeaponDef[] = [
   WEAPONS.rail_pistol,
   WEAPONS.shock_pistol,
   WEAPONS.nova_revolver,
+  WEAPONS.meteor_pistol,
 ];
+
+export const EXCLUSIVE_WEAPONS: WeaponDef[] = [WEAPONS.eclipse_x];
 
 export const WEAPON_LIST: WeaponDef[] = [
   ...PRIMARY_WEAPONS,
@@ -482,6 +555,7 @@ export const PRIMARY_IDS: PrimaryWeaponId[] = [
   'nova_rifle',
   'phase_carbine',
   'scorch_lmg',
+  'vector_9',
 ];
 export const PISTOL_IDS: PistolId[] = [
   'pistol',
@@ -491,6 +565,7 @@ export const PISTOL_IDS: PistolId[] = [
   'rail_pistol',
   'shock_pistol',
   'nova_revolver',
+  'meteor_pistol',
 ];
 
 export const MELEES: Record<MeleeStyle, MeleeDef> = {
